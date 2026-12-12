@@ -48,10 +48,10 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: './src-tauri -> target'
+          workspaces: './__DEPRECATED__src-tauri -> target'
 
       - name: install frontend dependencies
-        run: cd src && npm install && cd ..
+        run: cd __DEPRECATED__src && npm install && cd ..
 
       - uses: tauri-apps/tauri-action@v0
         env:

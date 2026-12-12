@@ -1,0 +1,62 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/program_core",
+    "crates/program_io",
+    "crates/program_ui",
+    "crates/program_app",
+    "crates/cdda_lib",
+    "crates/cdda_macros",
+]
+
+[workspace.package]
+edition = "2024"
+version = "1.0.0-1"
+license = "CC-BY-4.0"
+rust-version = "1.85"
+
+[workspace.dependencies]
+serde = { version = "1.0.219", features = ["derive"] }
+serde_json = { version = "1.0.140", features = ["default", "preserve_order"] }
+serde_derive = "1.0.219"
+serde_with = "3.25.0"
+glam = { version = "0.34.3", features = ["serde"] }
+anyhow = "1.0.98"
+log = "0.4.27"
+directories = "6.0.0"
+thiserror = "2.0.12"
+async-walkdir = "2.1.0"
+rand = "0.10.5"
+derive_more = { version = "2.0.1", features = ["full"] }
+strum = { version = "0.28.0", features = ["derive"] }
+strum_macros = "0.28.0"
+dyn-clone = "1.0.19"
+num-traits = "0.2.19"
+lazy_static = "1.5.0"
+indexmap = { version = "2.9.0", features = ["serde"] }
+futures-lite = "2.6.0"
+tokio-test = "0.4.4"
+downcast-rs = "2.0.1"
+async_once = "0.2.6"
+dotenv = "0.15.0"
+env_logger = "0.11.8"
+paste = "1.0.15"
+notify = { version = "9.0.0" }
+notify-debouncer-full = "0.8.0"
+rayon = { version = "1.10.0", features = [] }
+cdda_lib = { path = "crates/cdda_lib" }
+cdda_macros = { path = "crates/cdda_macros" }
+comfy-bounded-ints = { version = "0.2.1", features = ["serde"] }
+showfile = "0.1.1"
+slotmap = "1.0.7"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+egui = "0.38.0"
+egui_extras = { version = "0.38.0", features = ["all_loaders"] }
+eframe = "0.38.0"
+egui-wgpu = "0.38.0"
+wgpu = "31.0.1"
+
+[profile.release]
+lto = "thin"                      # multi-crate builds want this back
+codegen-units = 1

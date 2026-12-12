@@ -1,0 +1,21 @@
+[package]
+name = "program_io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# Formats layer: file parsing, importing, decoding, watching.
+# Depends on core (never the other way around). No GPU types, no UI.
+[dependencies]
+program_core = { path = "../program_core" }
+cdda_lib.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+glam.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+log.workspace = true
+async-walkdir.workspace = true
+directories.workspace = true
+futures-lite.workspace = true

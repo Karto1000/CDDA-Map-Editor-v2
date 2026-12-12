@@ -1,6 +1,6 @@
 # CDDA Map Editor
 
-![Preview](data/screenshots/preview.png)
+![Preview](assets/preview.png)
 
 The CDDA Map Editor is a map editor for the Open-Source
 roguelike [Cataclysm: Dark Days Ahead](https://github.com/CleverRaven/Cataclysm-DDA/tree/master).

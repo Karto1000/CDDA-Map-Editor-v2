@@ -1,0 +1,12 @@
+[package]
+name = "cdda_macros"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+proc-macro2 = "1.0.95"
+quote = "1.0.40"
+syn = { version = "3.0.10", features = ["full"] }
+
+[lib]
+proc-macro = true

@@ -1,0 +1,35 @@
+[package]
+name = "program_app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# Binary/wiring layer: builds the World, spawns tasks, converts io results
+[dependencies]
+program_core = { path = "../program_core" }
+program_io = { path = "../program_io" }
+program_ui = { path = "../program_ui" }
+cdda_lib.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+glam.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+log.workspace = true
+slotmap.workspace = true
+showfile.workspace = true
+image.workspace = true
+eframe.workspace = true
+egui.workspace = true
+egui_extras.workspace = true
+egui-wgpu.workspace = true
+wgpu.workspace = true
+env_logger.workspace = true
+dotenv.workspace = true
+lazy_static.workspace = true
+async_once.workspace = true
+
+[[bin]]
+name = "cdda-map-editor"
+path = "src/main.rs"

@@ -1,0 +1,30 @@
+[package]
+name = "program_core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cdda_lib.workspace = true
+cdda_macros.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+glam.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+rand.workspace = true
+indexmap.workspace = true
+derive_more.workspace = true
+strum.workspace = true
+serde_with.workspace = true
+strum_macros.workspace = true
+downcast-rs.workspace = true
+dyn-clone.workspace = true
+paste.workspace = true
+rayon.workspace = true
+comfy-bounded-ints.workspace = true
+slotmap.workspace = true
+futures-lite.workspace = true
+num-traits.workspace = true
+log.workspace = true

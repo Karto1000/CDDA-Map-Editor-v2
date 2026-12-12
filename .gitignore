@@ -1,3 +1,5 @@
+docs
+
 # Logs
 logs
 *.log
@@ -26,8 +28,6 @@ dist-ssr
 .vscode
 
 .next
-src/node_modules
-src/.idea
 
 src-tauri/.idea
 src-tauri/target
@@ -35,10 +35,3 @@ src-tauri/target
 # Added by cargo
 
 /target
-
-
-# Added by cargo
-#
-# already existing elements were commented out
-
-#/target
