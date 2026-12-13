@@ -1,14 +1,17 @@
-pub mod top_level_ui;
+pub mod components;
 pub mod top_level_logic;
+pub mod top_level_ui;
 
 use eframe::emath::vec2;
 use eframe::epaint::text::{FontData, FontDefinitions};
 use eframe::epaint::{Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke};
 use eframe::{Frame, NativeOptions};
 use egui::{Align, Button, Id, Layout, Theme, Ui, Vec2, Visuals, include_image};
+use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
 use program_core::app_data::AppData;
 use program_core::asset_path;
 use std::sync::Arc;
+
 pub const ICON: &'static [u8] = include_bytes!(asset_path!("/app_icon/256x256.png"));
 pub const UNIFONT_DATA: &'static [u8] = include_bytes!(asset_path!("fonts/unifont.ttf"));
 pub const UNIFONT_NAME: &'static str = "unifont";
@@ -32,7 +35,19 @@ pub mod colors {
     pub const TEXT_DIM: Color32 = Color32::from_rgb(0x67, 0x67, 0x67);
 }
 
-pub fn install(ctx: &egui::Context) {
+pub fn init(ctx: &egui::Context) {
+    init_theme(ctx);
+    init_i18n();
+}
+
+fn init_i18n() {
+    let en = include_str!(asset_path!("translations/en-US.properties"));
+    egui_i18n::load_translations_from_text("en-US", en).expect("Translations to be valid");
+    egui_i18n::set_language("en-US");
+    egui_i18n::set_fallback("en-US");
+}
+
+fn init_theme(ctx: &egui::Context) {
     ctx.set_fonts(fonts());
     ctx.set_theme(Theme::Dark);
     ctx.style_mut_of(Theme::Dark, apply_dark);
@@ -47,6 +62,15 @@ pub fn get_native_options() -> NativeOptions {
         centered: true,
         ..Default::default()
     }
+}
+
+pub(crate) fn show_not_implemented_toast(toasts: &mut Toasts) {
+    toasts.add(
+        Toast::new()
+            .kind(ToastKind::Warning)
+            .options(ToastOptions::default().duration_in_seconds(2.))
+            .text("Not Implemented"),
+    );
 }
 
 fn apply_dark(style: &mut egui::Style) {
@@ -141,4 +165,3 @@ fn fonts() -> FontDefinitions {
     }
     font_definitions
 }
-

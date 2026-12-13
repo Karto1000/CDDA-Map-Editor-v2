@@ -1211,6 +1211,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "egui-i18n"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b246bdf3d3c1fcf1207f04e59f47a3febda94d5e8ad8725940be22b02c7759e"
+dependencies = [
+ "log",
+ "once_cell",
+]
+
+[[package]]
+name = "egui-toast"
+version = "0.23.0"
+source = "git+https://github.com/c-git/egui-toast?branch=egui-upgrade#efeb428939aff469bb44ae80ce625e17e130bdd0"
+dependencies = [
+ "egui",
+]
+
+[[package]]
 name = "egui-wgpu"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3541,7 +3559,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_with",
- "slotmap",
  "strum",
  "strum_macros",
  "thiserror 2.0.21",
@@ -3570,6 +3587,8 @@ version = "1.0.0-1"
 dependencies = [
  "eframe",
  "egui",
+ "egui-i18n",
+ "egui-toast",
  "egui-wgpu",
  "glam",
  "log",

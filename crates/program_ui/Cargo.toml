@@ -11,6 +11,8 @@ rust-version.workspace = true
 program_core = { path = "../program_core" }
 egui.workspace = true
 eframe.workspace = true
+egui-toast.workspace = true
+egui-i18n.workspace = true
 egui-wgpu.workspace = true
 glam.workspace = true
 log.workspace = true

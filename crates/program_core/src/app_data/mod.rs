@@ -44,7 +44,7 @@ impl SavedData {
 
 /// Contains data that is calculated each start of the application including the saved data that is
 /// read from the `config.json` file
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct AppData {
     pub fallback_tilesheet: Arc<Tilesheet>,
     pub loaded_tilesheet: Option<Tilesheet>,

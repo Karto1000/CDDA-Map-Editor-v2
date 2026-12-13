@@ -53,6 +53,11 @@ bytemuck = { version = "1.25.2", features = ["derive"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 egui = "0.38.0"
 egui_extras = { version = "0.38.0", features = ["all_loaders"] }
+#egui-toast = "0.23.0"
+# We need to use the git repo here since the official relesae hasn't updated egui to 0.38 yet and is only on 0.37.
+# TODO: switch back when possible
+egui-toast = {git = "https://github.com/c-git/egui-toast", branch = "egui-upgrade"}
+egui-i18n = "0.2.2"
 eframe = "0.38.0"
 egui-wgpu = "0.38.0"
 wgpu = "31.0.1"

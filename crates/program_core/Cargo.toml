@@ -24,7 +24,6 @@ dyn-clone.workspace = true
 paste.workspace = true
 rayon.workspace = true
 comfy-bounded-ints.workspace = true
-slotmap.workspace = true
 futures-lite.workspace = true
 num-traits.workspace = true
 log.workspace = true
