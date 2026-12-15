@@ -62,6 +62,7 @@ pub struct ProgramConfig {
     pub selected_tileset: Option<String>,
     pub theme: Theme,
     pub keybinds: HashSet<Keybind>,
+    pub is_grid_visible: bool
 }
 
 #[derive(Debug, Serialize, Error)]
@@ -76,7 +77,7 @@ pub enum SelectedTilesetError {
     NoTilesetSelected,
 }
 
-impl crate::app_data::ProgramConfig {
+impl ProgramConfig {
     pub fn get_cdda_path(
         &self,
     ) -> Result<PathBuf, crate::app_data::CDDAPathError> {
@@ -120,6 +121,7 @@ impl Default for ProgramConfig {
                 Keybind::single("d").action(KeybindAction::Draw),
                 Keybind::single("c").action(KeybindAction::ChunkSelect),
             ]),
+            is_grid_visible: true,
         }
     }
 }

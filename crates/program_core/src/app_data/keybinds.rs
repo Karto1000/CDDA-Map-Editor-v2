@@ -1,4 +1,5 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::hash::{Hash, Hasher};
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq, Serialize, Deserialize)]
 pub enum KeybindAction {
@@ -21,7 +22,7 @@ pub enum KeybindAction {
     ChunkSelect,
 }
 
-#[derive(Debug, Serialize, Hash, Eq, PartialEq, Deserialize, Clone)]
+#[derive(Debug, Serialize, Eq, PartialEq, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Keybind {
     pub key: String,
@@ -30,6 +31,12 @@ pub struct Keybind {
     pub with_ctrl: bool,
     pub is_global: bool,
     pub action: Option<KeybindAction>,
+}
+
+impl Hash for Keybind {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.action.hash(state);
+    }
 }
 
 impl Keybind {

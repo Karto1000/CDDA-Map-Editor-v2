@@ -2,13 +2,12 @@ pub mod components;
 pub mod top_level_logic;
 pub mod top_level_ui;
 
+use eframe::NativeOptions;
 use eframe::emath::vec2;
 use eframe::epaint::text::{FontData, FontDefinitions};
 use eframe::epaint::{Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke};
-use eframe::{Frame, NativeOptions};
-use egui::{Align, Button, Id, Layout, Theme, Ui, Vec2, Visuals, include_image};
+use egui::{ImageSource, Theme, Visuals, include_image};
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
-use program_core::app_data::AppData;
 use program_core::asset_path;
 use std::sync::Arc;
 
@@ -16,6 +15,12 @@ pub const ICON: &'static [u8] = include_bytes!(asset_path!("/app_icon/256x256.pn
 pub const UNIFONT_DATA: &'static [u8] = include_bytes!(asset_path!("fonts/unifont.ttf"));
 pub const UNIFONT_NAME: &'static str = "unifont";
 pub const PROGRAM_NAME: &'static str = "CDDA Map Editor";
+
+/// A completely transparent image that is used to move the text inside buttons to the right because
+/// there's no easy way to do this.
+pub const TRANSPARENT_SPACER_IMAGE: ImageSource =
+    include_image!(asset_path!("icons/transparent-12x12.png"));
+
 pub mod colors {
     use eframe::epaint::Color32;
     pub const LIGHT: Color32 = Color32::from_rgb(0x28, 0x28, 0x28);
