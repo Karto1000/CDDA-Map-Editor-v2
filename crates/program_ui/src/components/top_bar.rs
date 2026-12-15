@@ -40,6 +40,14 @@ fn render_window_control_buttons(ui: &mut Ui) {
 }
 
 pub fn render_top_bar(editor_app: &mut AppData, ui: &mut Ui, frame: &mut Frame) {
+    let is_full_screen = ui.ctx().input(|i| i.viewport().fullscreen.unwrap_or(false));
+
+    // We want to hide the title bar on linux when we go fullscreen
+    #[cfg(target_os = "linux")]
+    if is_full_screen {
+        return;
+    }
+
     let top_bar_frame = egui::Frame::side_top_panel(&ui.style())
         .inner_margin(Margin::ZERO)
         .fill(colors::DARK);
