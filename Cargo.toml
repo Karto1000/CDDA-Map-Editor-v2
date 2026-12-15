@@ -20,7 +20,7 @@ serde = { version = "1.0.219", features = ["derive"] }
 serde_json = { version = "1.0.140", features = ["default", "preserve_order"] }
 serde_derive = "1.0.219"
 serde_with = "3.25.0"
-glam = { version = "0.34.3", features = ["serde"] }
+glam = { version = "0.34.3", features = ["serde", "bytemuck"] }
 anyhow = "1.0.98"
 log = "0.4.27"
 directories = "6.0.0"
@@ -51,7 +51,7 @@ showfile = "0.1.1"
 slotmap = "1.0.7"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
-egui = "0.38.0"
+egui = { version = "0.38.0", features = ["bytemuck"] }
 egui_extras = { version = "0.38.0", features = ["all_loaders"] }
 #egui-toast = "0.23.0"
 # We need to use the git repo here since the official relesae hasn't updated egui to 0.38 yet and is only on 0.37.
