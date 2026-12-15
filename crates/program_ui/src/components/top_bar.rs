@@ -63,7 +63,7 @@ pub fn render_top_bar(editor_app: &mut AppData, ui: &mut Ui, frame: &mut Frame) 
                     let title_bar_rect = ui.available_rect_before_wrap();
                     let title_bar_response = ui.interact(
                         title_bar_rect,
-                        Id::new("custom_title_bar_drag"),
+                        Id::unique("custom_title_bar_drag"),
                         egui::Sense::click_and_drag(),
                     );
 

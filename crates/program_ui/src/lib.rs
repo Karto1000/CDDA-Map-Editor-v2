@@ -1,11 +1,13 @@
 pub mod components;
 pub mod top_level_logic;
 pub mod top_level_ui;
+mod world_render;
 
-use eframe::NativeOptions;
+use crate::world_render::init_shader;
 use eframe::emath::vec2;
 use eframe::epaint::text::{FontData, FontDefinitions};
 use eframe::epaint::{Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke};
+use eframe::{CreationContext, NativeOptions, Renderer};
 use egui::{ImageSource, Theme, Visuals, include_image};
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
 use program_core::asset_path;
@@ -40,9 +42,10 @@ pub mod colors {
     pub const TEXT_DIM: Color32 = Color32::from_rgb(0x67, 0x67, 0x67);
 }
 
-pub fn init(ctx: &egui::Context) {
-    init_theme(ctx);
+pub fn init(cc: &CreationContext) {
+    init_theme(&cc.egui_ctx);
     init_i18n();
+    init_shader(cc);
 }
 
 fn init_i18n() {
@@ -65,6 +68,7 @@ pub fn get_native_options() -> NativeOptions {
             .with_icon(eframe::icon_data::from_png_bytes(ICON).expect("Failed to load icon"))
             .with_resizable(true),
         centered: true,
+        renderer: Renderer::Wgpu,
         ..Default::default()
     }
 }

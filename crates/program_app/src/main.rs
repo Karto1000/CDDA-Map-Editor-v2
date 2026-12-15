@@ -198,7 +198,7 @@ fn main() -> Result<eframe::Result, anyhow::Error> {
         PROGRAM_NAME,
         get_native_options(),
         Box::new(move |cc| {
-            program_ui::init(&cc.egui_ctx);
+            program_ui::init(cc);
             egui_extras::install_image_loaders(&cc.egui_ctx);
 
             Ok(Box::new(EditorApp {
