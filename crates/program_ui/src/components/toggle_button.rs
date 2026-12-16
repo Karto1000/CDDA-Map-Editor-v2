@@ -1,4 +1,7 @@
-use crate::{colors, TRANSPARENT_SPACER_IMAGE};
+use crate::{
+    TRANSPARENT_SPACER_IMAGE,
+    colors::{self, AppColor, GetAppColor},
+};
 use egui::{Button, Rect, Stroke, StrokeKind, Ui, WidgetText, include_image};
 use program_core::asset_path;
 
@@ -9,10 +12,7 @@ pub fn add_toggle_button(
     active: &mut bool,
 ) {
     let response = ui
-        .add(Button::image_and_text(
-            TRANSPARENT_SPACER_IMAGE,
-            name,
-        ))
+        .add(Button::image_and_text(TRANSPARENT_SPACER_IMAGE, name))
         .on_hover_text(tooltip);
 
     if response.clicked() {
@@ -26,13 +26,13 @@ pub fn add_toggle_button(
         ui.painter().rect_filled(
             Rect::from_min_size(rect_pos, egui::Vec2::splat(CHECKBOX_SIZE)),
             0.0,
-            colors::SELECTED,
+            ui.get_color(AppColor::Selected),
         );
     }
 
     let stroke_color = match *active {
-        true => colors::DARKEST_BLUE,
-        false => colors::LIGHT,
+        true => ui.get_color(AppColor::DarkestBlue),
+        false => ui.get_color(AppColor::Light),
     };
 
     ui.painter().rect_stroke(

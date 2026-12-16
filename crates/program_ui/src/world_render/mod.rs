@@ -1,4 +1,4 @@
-use crate::colors;
+use crate::colors::{self, GetAppColor};
 use eframe::CreationContext;
 use eframe::epaint::PaintCallbackInfo;
 use eframe::wgpu::util::DeviceExt;
@@ -84,7 +84,7 @@ pub(crate) fn init_shader(cc: &CreationContext) -> Option<()> {
             ty: BindingType::Buffer {
                 ty: BufferBindingType::Uniform,
                 has_dynamic_offset: false,
-                min_binding_size: None
+                min_binding_size: None,
             },
             count: None,
         }],
@@ -212,8 +212,14 @@ pub(crate) fn render_world(ui: &mut Ui) {
         rect,
         GridCallback {
             uniforms: Uniforms {
-                grid_background_color: colors::DARKER.to_normalized_gamma_f32().into(),
-                grid_line_color: colors::LIGHT.to_normalized_gamma_f32().into(),
+                grid_background_color: ui
+                    .get_color(colors::AppColor::Darker)
+                    .to_normalized_gamma_f32()
+                    .into(),
+                grid_line_color: ui
+                    .get_color(colors::AppColor::Light)
+                    .to_normalized_gamma_f32()
+                    .into(),
                 panel_size: Vec2::new(available_size.x, available_size.y),
                 cell_size: 32,
                 _padding: 0,

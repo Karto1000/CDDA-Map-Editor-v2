@@ -1,4 +1,4 @@
-use crate::colors::DARK_BLUE;
+use crate::colors::{AppColor, GetAppColor};
 use crate::components::toggle_button::add_toggle_button;
 use crate::{TRANSPARENT_SPACER_IMAGE, colors, show_not_implemented_toast};
 use eframe::emath::Align;
@@ -25,7 +25,8 @@ fn add_menu_button<R>(ui: &mut Ui, name: impl Into<String>, content: impl FnOnce
 
 fn add_blue_separator(ui: &mut Ui) {
     ui.scope(|ui| {
-        ui.visuals_mut().widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, DARK_BLUE);
+        ui.visuals_mut().widgets.noninteractive.bg_stroke =
+            egui::Stroke::new(1.0, ui.get_color(AppColor::DarkBlue));
         ui.separator();
     });
 }
@@ -65,8 +66,8 @@ fn file_menu(ui: &mut Ui, toasts: &mut Toasts) {
         }
 
         add_sub_menu_button(ui, tr!("menu.file.open_recent.name"), |ui| {
-            let no_recent_projects =
-                RichText::new(tr!("menu.file.open_recent.none")).color(colors::DISABLED);
+            let no_recent_projects = RichText::new(tr!("menu.file.open_recent.none"))
+                .color(ui.get_color(colors::AppColor::Disabled));
             ui.label(no_recent_projects);
         });
 
@@ -319,7 +320,7 @@ fn help_menu(ui: &mut Ui, toasts: &mut Toasts) {
 pub fn render_menu_bar(app_data: &mut AppData, ui: &mut Ui, toasts: &mut Toasts) {
     let menu_bar_frame = egui::Frame::side_top_panel(&ui.style())
         .inner_margin(Margin::symmetric(4, 0))
-        .fill(colors::DARKER);
+        .fill(ui.get_color(AppColor::Darker));
 
     egui::Panel::top("menu_bar")
         .exact_size(MENU_BAR_HEIGHT)

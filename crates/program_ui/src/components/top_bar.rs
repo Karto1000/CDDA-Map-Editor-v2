@@ -1,3 +1,4 @@
+use crate::colors::{AppColor, GetAppColor};
 use crate::{ICON, PROGRAM_NAME, colors};
 use eframe::Frame;
 use eframe::emath::{Align, Vec2};
@@ -50,7 +51,7 @@ pub fn render_top_bar(editor_app: &mut AppData, ui: &mut Ui, frame: &mut Frame) 
 
     let top_bar_frame = egui::Frame::side_top_panel(&ui.style())
         .inner_margin(Margin::ZERO)
-        .fill(colors::DARK);
+        .fill(ui.get_color(AppColor::Dark));
 
     egui::Panel::top("top_bar")
         .frame(top_bar_frame)

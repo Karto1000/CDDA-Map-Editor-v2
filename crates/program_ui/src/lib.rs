@@ -23,24 +23,7 @@ pub const PROGRAM_NAME: &'static str = "CDDA Map Editor";
 pub const TRANSPARENT_SPACER_IMAGE: ImageSource =
     include_image!(asset_path!("icons/transparent-12x12.png"));
 
-pub mod colors {
-    use eframe::epaint::Color32;
-    pub const LIGHT: Color32 = Color32::from_rgb(0x28, 0x28, 0x28);
-    pub const LIGHT_BLUE: Color32 = Color32::from_rgb(0x32, 0x55, 0x8A);
-    pub const DARKEST_BLUE: Color32 = Color32::from_rgb(0x1E, 0x29, 0x42);
-    pub const DELETE: Color32 = Color32::from_rgb(0xCA, 0x33, 0x36);
-    pub const LIGHT_DELETE: Color32 = Color32::from_rgb(0xED, 0x4E, 0x51);
-    pub const LIGHTEST: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF);
-    pub const DISABLED: Color32 = Color32::from_rgb(0x86, 0x85, 0x85);
-    pub const DARKER: Color32 = Color32::from_rgb(0x0F, 0x0F, 0x0F);
-    pub const DARK: Color32 = Color32::from_rgb(0x1E, 0x1E, 0x1E);
-    pub const DARK_BLUE: Color32 = Color32::from_rgb(0x23, 0x41, 0x6E);
-    pub const SELECTED: Color32 = Color32::from_rgb(0x3B, 0x8B, 0xF3);
-    pub const ACCENT_HI: Color32 = Color32::from_rgb(0x3B, 0xBE, 0xFC);
-    pub const GRID: Color32 = Color32::from_rgb(0x28, 0x28, 0x28);
-    pub const TEXT: Color32 = Color32::from_rgb(0xE6, 0xE6, 0xE6);
-    pub const TEXT_DIM: Color32 = Color32::from_rgb(0x67, 0x67, 0x67);
-}
+pub mod colors;
 
 pub fn init(cc: &CreationContext) {
     init_theme(&cc.egui_ctx);
@@ -59,6 +42,7 @@ fn init_theme(ctx: &egui::Context) {
     ctx.set_fonts(fonts());
     ctx.set_theme(Theme::Dark);
     ctx.style_mut_of(Theme::Dark, apply_dark);
+    ctx.style_mut_of(Theme::Light, apply_light);
 }
 
 pub fn get_native_options() -> NativeOptions {
@@ -82,6 +66,84 @@ pub(crate) fn show_not_implemented_toast(toasts: &mut Toasts) {
     );
 }
 
+fn apply_light(style: &mut egui::Style) {
+    let mut v = Visuals::light();
+
+    // --- make it flat/sharp like ImGui (these are egui's Material-isms)
+    v.window_corner_radius = CornerRadius::ZERO;
+    v.menu_corner_radius = CornerRadius::ZERO;
+    v.window_shadow = Shadow::NONE;
+    v.popup_shadow = Shadow::NONE;
+    v.collapsing_header_frame = false; // TreeNode: label only
+    v.indent_has_left_vline = false; // no tree lines
+    v.slider_trailing_fill = false; // SliderFloat look
+    v.window_stroke = Stroke::new(1.0, colors::light::GRID);
+
+    // --- palette
+    v.window_fill = colors::light::DARK;
+    v.panel_fill = colors::light::DARKER;
+    v.extreme_bg_color = colors::light::DARKER; // TextEdit/code bg  (FrameBg)
+    v.text_edit_bg_color = Some(colors::light::DARKER);
+    v.faint_bg_color = colors::light::GRID; // separators, hover rows, stripes
+    v.hyperlink_color = colors::light::ACCENT_HI;
+    v.weak_text_color = Some(colors::light::TEXT_DIM);
+
+    // --- the 5 interaction states == Button / ButtonHovered / ButtonActive …
+    for w in [
+        &mut v.widgets.noninteractive,
+        &mut v.widgets.inactive,
+        &mut v.widgets.hovered,
+        &mut v.widgets.active,
+        &mut v.widgets.open,
+    ] {
+        w.corner_radius = CornerRadius::ZERO;
+        w.fg_stroke = Stroke::new(1.0, colors::light::TEXT);
+    }
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, colors::light::GRID); // separators
+
+    v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+    v.widgets.hovered.weak_bg_fill = colors::light::LIGHT_BLUE;
+    v.widgets.active.weak_bg_fill = colors::light::SELECTED;
+    v.widgets.open.weak_bg_fill = colors::light::DARK_BLUE; // open menus
+
+    v.widgets.inactive.bg_fill = colors::light::DARK; // framed buttons
+    v.widgets.hovered.bg_fill = colors::light::DARK_BLUE;
+    v.widgets.active.bg_fill = colors::light::SELECTED;
+    v.selection.bg_fill = colors::light::DARK_BLUE; // Header
+    v.selection.stroke = Stroke::new(1.0, colors::light::SELECTED);
+
+    // Remove the outline and expansion on hover
+    v.widgets.hovered.bg_stroke = Stroke::NONE;
+    v.widgets.active.bg_stroke = Stroke::NONE;
+    v.widgets.hovered.expansion = 0.0;
+    v.widgets.active.expansion = 0.0;
+
+    style.visuals = v;
+
+    // --- density == FramePadding / ItemSpacing
+    let s = &mut style.spacing;
+    s.item_spacing = vec2(4.0, 4.0);
+    s.button_padding = vec2(6.0, 3.0);
+    s.window_margin = Margin::same(6);
+    s.menu_margin = Margin::same(4);
+    s.interact_size = vec2(16.0, 16.0);
+    s.slider_width = 120.0;
+    s.combo_width = 100.0;
+    s.indent = 16.0;
+    s.scroll.bar_width = 10.0;
+
+    // --- hover behaviour == HoverDelaySeconds
+    style.interaction.interact_radius = 2.0;
+    style.interaction.tooltip_delay = 0.5;
+    style.interaction.show_tooltips_only_when_still = true;
+
+    // --- Unifont everywhere (your current look)
+    style.override_font_id = Some(FontId {
+        size: 13.0,
+        family: FontFamily::Monospace,
+    });
+}
+
 fn apply_dark(style: &mut egui::Style) {
     let mut v = Visuals::dark();
 
@@ -93,16 +155,16 @@ fn apply_dark(style: &mut egui::Style) {
     v.collapsing_header_frame = false; // TreeNode: label only
     v.indent_has_left_vline = false; // no tree lines
     v.slider_trailing_fill = false; // SliderFloat look
-    v.window_stroke = Stroke::new(1.0, colors::GRID);
+    v.window_stroke = Stroke::new(1.0, colors::dark::GRID);
 
     // --- palette
-    v.window_fill = colors::DARK;
-    v.panel_fill = colors::DARKER;
-    v.extreme_bg_color = colors::DARKER; // TextEdit/code bg  (FrameBg)
-    v.text_edit_bg_color = Some(colors::DARKER);
-    v.faint_bg_color = colors::GRID; // separators, hover rows, stripes
-    v.hyperlink_color = colors::ACCENT_HI;
-    v.weak_text_color = Some(colors::TEXT_DIM);
+    v.window_fill = colors::dark::DARK;
+    v.panel_fill = colors::dark::DARKER;
+    v.extreme_bg_color = colors::dark::DARKER; // TextEdit/code bg  (FrameBg)
+    v.text_edit_bg_color = Some(colors::dark::DARKER);
+    v.faint_bg_color = colors::dark::GRID; // separators, hover rows, stripes
+    v.hyperlink_color = colors::dark::ACCENT_HI;
+    v.weak_text_color = Some(colors::dark::TEXT_DIM);
 
     // --- the 5 interaction states == Button / ButtonHovered / ButtonActive …
     for w in [
@@ -113,20 +175,20 @@ fn apply_dark(style: &mut egui::Style) {
         &mut v.widgets.open,
     ] {
         w.corner_radius = CornerRadius::ZERO;
-        w.fg_stroke = Stroke::new(1.0, colors::TEXT);
+        w.fg_stroke = Stroke::new(1.0, colors::dark::TEXT);
     }
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, colors::GRID); // separators
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, colors::dark::GRID); // separators
 
     v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
-    v.widgets.hovered.weak_bg_fill = colors::LIGHT_BLUE;
-    v.widgets.active.weak_bg_fill = colors::SELECTED;
-    v.widgets.open.weak_bg_fill = colors::DARK_BLUE; // open menus
+    v.widgets.hovered.weak_bg_fill = colors::dark::LIGHT_BLUE;
+    v.widgets.active.weak_bg_fill = colors::dark::SELECTED;
+    v.widgets.open.weak_bg_fill = colors::dark::DARK_BLUE; // open menus
 
-    v.widgets.inactive.bg_fill = colors::DARK; // framed buttons
-    v.widgets.hovered.bg_fill = colors::DARK_BLUE;
-    v.widgets.active.bg_fill = colors::SELECTED;
-    v.selection.bg_fill = colors::DARK_BLUE; // Header
-    v.selection.stroke = Stroke::new(1.0, colors::SELECTED);
+    v.widgets.inactive.bg_fill = colors::dark::DARK; // framed buttons
+    v.widgets.hovered.bg_fill = colors::dark::DARK_BLUE;
+    v.widgets.active.bg_fill = colors::dark::SELECTED;
+    v.selection.bg_fill = colors::dark::DARK_BLUE; // Header
+    v.selection.stroke = Stroke::new(1.0, colors::dark::SELECTED);
 
     // Remove the outline and expansion on hover
     v.widgets.hovered.bg_stroke = Stroke::NONE;
