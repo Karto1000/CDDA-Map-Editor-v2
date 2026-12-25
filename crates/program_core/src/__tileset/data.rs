@@ -1,4 +1,4 @@
-use crate::tileset::legacy_tileset::FallbackSpriteIndex;
+use crate::__tileset::legacy_tileset::FallbackSpriteIndex;
 use cdda_lib::types::MeabyVec;
 use serde::{Deserialize, Serialize};
 
@@ -7,10 +7,7 @@ pub type MeabyAnimated<T> = MeabyVec<T>;
 pub type AnimationFrames<T> = Vec<T>;
 
 pub const FALLBACK_TILE_ROW_SIZE: usize = 16;
-pub const FALLBACK_TILE_MAPPING: &'static [(
-    &'static str,
-    FallbackSpriteIndex,
-)] = &[
+pub const FALLBACK_TILE_MAPPING: &'static [(&'static str, FallbackSpriteIndex)] = &[
     // Ignore some textures at the start and end of each color
     (" ", FallbackSpriteIndex(32)),
     ("!", FallbackSpriteIndex(33)),

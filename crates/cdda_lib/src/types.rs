@@ -3,9 +3,8 @@ use num_traits::int::PrimInt;
 use rand::distr::uniform::SampleUniform;
 use rand::{Rng, RngExt, rng};
 use serde::de;
-use serde::de::{Deserialize, Deserializer, Error, Visitor};
+use serde::de::{Deserialize, Deserializer, Visitor};
 use serde_derive::{Deserialize, Serialize};
-use std::any::{Any, TypeId};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::fmt;
@@ -55,18 +54,7 @@ pub struct Distribution {
     pub distribution: MeabyVec<MeabyWeighted<CDDAIdentifier>>,
 }
 
-#[derive(
-    Debug,
-    Clone,
-    Serialize,
-    Deserialize,
-    Eq,
-    PartialEq,
-    Hash,
-    Display,
-    Default,
-    Deref,
-)]
+#[derive(Debug, Clone, Serialize, Deserialize, Eq, PartialEq, Hash, Display, Default, Deref)]
 pub struct CDDAIdentifier(pub String);
 
 impl From<&str> for CDDAIdentifier {
@@ -75,9 +63,7 @@ impl From<&str> for CDDAIdentifier {
     }
 }
 
-#[derive(
-    Debug, Clone, Serialize, Deserialize, Eq, PartialEq, Hash, Display,
-)]
+#[derive(Debug, Clone, Serialize, Deserialize, Eq, PartialEq, Hash, Display)]
 pub struct ParameterIdentifier(pub String);
 
 impl From<&str> for ParameterIdentifier {
@@ -105,15 +91,11 @@ pub enum DistributionInner {
 impl Into<MapGenValue> for DistributionInner {
     fn into(self) -> MapGenValue {
         match self {
-            DistributionInner::Param { param, fallback } => {
-                MapGenValue::Param {
-                    param,
-                    fallback: Some(fallback),
-                }
+            DistributionInner::Param { param, fallback } => MapGenValue::Param {
+                param,
+                fallback: Some(fallback),
             },
-            DistributionInner::Switch { switch, cases } => {
-                MapGenValue::Switch { switch, cases }
-            },
+            DistributionInner::Switch { switch, cases } => MapGenValue::Switch { switch, cases },
             DistributionInner::Normal(n) => MapGenValue::String(n),
         }
     }
@@ -192,6 +174,13 @@ impl<T> Weighted<T> {
             weight,
         }
     }
+
+    pub fn one(data: impl Into<T>) -> Self {
+        Self {
+            data: data.into(),
+            weight: 1,
+        }
+    }
 }
 
 impl<'de, T> Deserialize<'de> for Weighted<T>
@@ -214,9 +203,7 @@ where
             type Value = Weighted<T>;
 
             fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str(
-                    "expected [T, i32] or { \"weight\": i32, \"sprite\": T }",
-                )
+                formatter.write_str("expected [T, i32] or { \"weight\": i32, \"sprite\": T }")
             }
 
             // Handle the sequence format: [data, weight]
@@ -259,10 +246,8 @@ where
                     }
                 }
 
-                let data = data
-                    .ok_or_else(|| serde::de::Error::missing_field("sprite"))?;
-                let weight = weight
-                    .ok_or_else(|| serde::de::Error::missing_field("weight"))?;
+                let data = data.ok_or_else(|| serde::de::Error::missing_field("sprite"))?;
+                let weight = weight.ok_or_else(|| serde::de::Error::missing_field("weight"))?;
 
                 Ok(Weighted { data, weight })
             }
@@ -323,9 +308,7 @@ impl<T: PrimInt + SampleUniform> Add<T> for NumberOrRange<T> {
     fn add(self, rhs: T) -> Self::Output {
         match self {
             NumberOrRange::Number(n) => NumberOrRange::Number(n + rhs),
-            NumberOrRange::Range(r) => {
-                NumberOrRange::Range((r.0 + rhs, r.1 + rhs))
-            },
+            NumberOrRange::Range(r) => NumberOrRange::Range((r.0 + rhs, r.1 + rhs)),
         }
     }
 }
@@ -336,9 +319,7 @@ impl<T: PrimInt + SampleUniform> Sub<T> for NumberOrRange<T> {
     fn sub(self, rhs: T) -> Self::Output {
         match self {
             NumberOrRange::Number(n) => NumberOrRange::Number(n - rhs),
-            NumberOrRange::Range(r) => {
-                NumberOrRange::Range((r.0 - rhs, r.1 - rhs))
-            },
+            NumberOrRange::Range(r) => NumberOrRange::Range((r.0 - rhs, r.1 - rhs)),
         }
     }
 }
@@ -349,9 +330,7 @@ impl<T: PrimInt + SampleUniform> Rem<T> for NumberOrRange<T> {
     fn rem(self, rhs: T) -> Self::Output {
         match self {
             NumberOrRange::Number(n) => NumberOrRange::Number(n % rhs),
-            NumberOrRange::Range(r) => {
-                NumberOrRange::Range((r.0 % rhs, r.1 % rhs))
-            },
+            NumberOrRange::Range(r) => NumberOrRange::Range((r.0 % rhs, r.1 % rhs)),
         }
     }
 }
@@ -382,8 +361,8 @@ impl<T: PrimInt + SampleUniform> PartialOrd<T> for NumberOrRange<T> {
     }
 }
 
-impl<'de, T: PrimInt + Clone + SampleUniform + Deserialize<'de>>
-    Deserialize<'de> for NumberOrRange<T>
+impl<'de, T: PrimInt + Clone + SampleUniform + Deserialize<'de>> Deserialize<'de>
+    for NumberOrRange<T>
 {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -416,11 +395,7 @@ impl<T: PrimInt + Clone + SampleUniform> NumberOrRange<T> {
         }
     }
 
-    pub fn is_random_hit(
-        &self,
-        rng: &mut impl Rng,
-        default_upper_bound: T,
-    ) -> bool {
+    pub fn is_random_hit(&self, rng: &mut impl Rng, default_upper_bound: T) -> bool {
         match self.clone() {
             NumberOrRange::Number(n) => {
                 // This will always be true
@@ -558,37 +533,32 @@ impl MapGenValue {
 }
 
 pub trait ImportCDDAObject: Clone + Debug {
+    fn id(&self) -> &MeabyVec<CDDAIdentifier>;
     fn merge(base: &Self, override_: &Self) -> Self;
-
     fn copy_from(&self) -> Option<&CDDAIdentifier>;
-
     fn extend(&self) -> Option<&CDDAExtendOp>;
     fn delete(&self) -> Option<&CDDADeleteOp>;
     fn flags(&self) -> &Vec<String>;
     fn set_flags(&mut self, flags: Vec<String>);
 
-    fn calculate_copy(
-        &self,
-        all_intermediate_objects: &HashMap<CDDAIdentifier, Self>,
-    ) -> Self {
+    fn calculate_copy(&self, all_intermediate_objects: &HashMap<CDDAIdentifier, Self>) -> Self {
         match self.copy_from() {
             None => self.clone(),
             Some(copy_from_id) => {
-                let mut copy_from_special =
-                    match all_intermediate_objects.get(copy_from_id) {
-                        None => {
-                            log::warn!(
-                                "Could not copy {:?} due to it not existing",
-                                copy_from_id,
-                            );
-                            return self.clone();
-                        },
-                        Some(t) => t.clone(),
-                    };
+                let mut copy_from_special = match all_intermediate_objects.get(copy_from_id) {
+                    None => {
+                        log::warn!("Could not copy {:?} due to it not existing", copy_from_id,);
+                        return self.clone();
+                    },
+                    Some(t) => t.clone(),
+                };
 
-                if copy_from_special.copy_from().is_some() {
-                    copy_from_special = copy_from_special
-                        .calculate_copy(all_intermediate_objects);
+                let should_copy = copy_from_special.copy_from().is_some()
+                    // IMPORTANT: We need to check if an entry copies from itself,
+                    // because we want to ignore it to prevent a stack overflow
+                    && !self.id().clone().into_vec().contains(&copy_from_id.clone());
+                if should_copy {
+                    copy_from_special = copy_from_special.calculate_copy(all_intermediate_objects);
                 }
 
                 match &self.extend() {
@@ -596,8 +566,7 @@ pub trait ImportCDDAObject: Clone + Debug {
                     Some(extend) => match &extend.flags {
                         None => {},
                         Some(new_flags) => {
-                            let mut old_flags =
-                                copy_from_special.flags().clone();
+                            let mut old_flags = copy_from_special.flags().clone();
                             old_flags.extend(new_flags.clone());
                             copy_from_special.set_flags(old_flags);
                         },
@@ -609,17 +578,11 @@ pub trait ImportCDDAObject: Clone + Debug {
                     Some(extend) => match &extend.flags {
                         None => {},
                         Some(new_flags) => {
-                            let mut old_flags =
-                                copy_from_special.flags().clone();
+                            let mut old_flags = copy_from_special.flags().clone();
 
                             old_flags = old_flags
                                 .into_iter()
-                                .filter(|f| {
-                                    new_flags
-                                        .iter()
-                                        .find(|nf| *nf == f)
-                                        .is_none()
-                                })
+                                .filter(|f| new_flags.iter().find(|nf| *nf == f).is_none())
                                 .collect();
 
                             copy_from_special.set_flags(old_flags);

@@ -1,14 +1,13 @@
-﻿use crate::format::LoadError::JsonError;
+use crate::format::LoadError::JsonError;
 use crate::format::{Load, LoadError};
 use anyhow::{Error, anyhow};
-use program_core::app_data::SavedData;
-use program_core::tileset::data::FALLBACK_TILE_MAPPING;
-use program_core::tileset::legacy_tileset::data::{
-    LegacyTileConfig, Spritesheet, get_multitile_sprite_from_additional_tiles,
-    to_weighted_vec,
+use program_core::__tileset::data::FALLBACK_TILE_MAPPING;
+use program_core::__tileset::legacy_tileset::data::{
+    LegacyTileConfig, Spritesheet, get_multitile_sprite_from_additional_tiles, to_weighted_vec,
 };
-use program_core::tileset::legacy_tileset::{FallbackSpriteIndex, Tilesheet};
-use program_core::tileset::{FgBgIds, SingleSprite, Sprite};
+use program_core::__tileset::legacy_tileset::{FallbackSpriteIndex, Tilesheet};
+use program_core::__tileset::{FgBgIds, SingleSprite, Sprite};
+use program_core::app_data::SavedData;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs::File;
@@ -60,8 +59,8 @@ impl Load<Tilesheet> for LegacyTilesheetLoader {
 
         for spritesheet in normal_spritesheets {
             for tile in spritesheet.tiles.iter() {
-                let is_multitile = tile.multitile.unwrap_or_else(|| false)
-                    && tile.additional_tiles.is_some();
+                let is_multitile =
+                    tile.multitile.unwrap_or_else(|| false) && tile.additional_tiles.is_some();
 
                 if !is_multitile {
                     let fg = to_weighted_vec(tile.fg.clone());
@@ -88,19 +87,15 @@ impl Load<Tilesheet> for LegacyTilesheetLoader {
                     tile.id.for_each(|id| {
                         id_map.insert(
                             id.clone(),
-                            get_multitile_sprite_from_additional_tiles(
-                                tile,
-                                additional_tiles,
-                            )
-                            .unwrap(),
+                            get_multitile_sprite_from_additional_tiles(tile, additional_tiles)
+                                .unwrap(),
                         );
                     });
                 }
             }
         }
 
-        let fallback_spritesheet =
-            fallback_spritesheet.expect("Fallback spritesheet to exist");
+        let fallback_spritesheet = fallback_spritesheet.expect("Fallback spritesheet to exist");
 
         for ascii_group in fallback_spritesheet.ascii.iter() {
             for (character, offset) in FALLBACK_TILE_MAPPING {
@@ -125,8 +120,7 @@ impl Load<LegacyTileConfig> for LegacyTilesheetConfigLoader {
         let mut buffer = vec![];
         File::open(config_path)?.read_to_end(&mut buffer)?;
 
-        Ok(serde_json::from_slice::<LegacyTileConfig>(&buffer)
-            .map_err(|e| anyhow!("{:?}", e))?)
+        Ok(serde_json::from_slice::<LegacyTileConfig>(&buffer).map_err(|e| anyhow!("{:?}", e))?)
     }
 }
 
@@ -140,8 +134,7 @@ impl LegacyTilesheetConfigLoader {
     }
 
     pub fn load_value(&mut self) -> Result<Value, Error> {
-        let legacy_tilesheet =
-            <LegacyTilesheetConfigLoader as Load<LegacyTileConfig>>::load(self);
+        let legacy_tilesheet = <LegacyTilesheetConfigLoader as Load<LegacyTileConfig>>::load(self);
 
         match legacy_tilesheet {
             Ok(v) => Ok(serde_json::to_value(v)?),
@@ -152,9 +145,7 @@ impl LegacyTilesheetConfigLoader {
     }
 }
 
-pub fn load_tilesheet(
-    saved_data: &SavedData,
-) -> Result<Option<Tilesheet>, Error> {
+pub fn load_tilesheet(saved_data: &SavedData) -> Result<Option<Tilesheet>, Error> {
     let tileset = match &saved_data.config.selected_tileset {
         None => return Ok(None),
         Some(t) => t.clone(),

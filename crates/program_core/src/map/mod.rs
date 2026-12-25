@@ -2,28 +2,24 @@ pub mod map_data;
 pub mod overmap;
 pub mod place;
 
-use crate::cdda_data::store::CddaData;
+use crate::app_data::{DEFAULT_Z_LEVEL, ZLevel};
+use crate::cdda_data::store::CDDAData;
 use crate::cdda_data::{
-    GetIdentifier, GetIdentifierError, GetRandomError, TileLayer,
-    replace_region_setting,
+    GetIdentifier, GetIdentifierError, GetRandomError, TileLayer, replace_region_setting,
 };
 use crate::editor::MapSize;
 use crate::map::map_data::{NeighborDirection, OmTerrainMatch, PlaceOuter};
 use crate::palette::Parameter;
-use crate::app_data::{DEFAULT_Z_LEVEL, ZLevel};
 use crate::project::AdjacentTiles;
 use crate::properties::{TerrainProperty, value_to_property};
-use crate::tileset::legacy_tileset::TilesheetCDDAId;
 use crate::util::Rotation;
 use anyhow::{Error, anyhow};
 use cdda_lib::types::{
-    CDDAIdentifier, DistributionInner, MapGenValue, ParameterIdentifier,
-    Weighted,
+    CDDAIdentifier, DistributionInner, MapGenValue, ParameterIdentifier, Weighted,
 };
 use cdda_lib::{
-    DEFAULT_REGION_SETTING_ENTRY, MAX_MAPGEN_HEIGHT, MAX_MAPGEN_WIDTH,
-    MIN_MAPGEN_HEIGHT, MIN_MAPGEN_WIDTH, MapgenCellCoordinates,
-    OvermapCoordinates,
+    DEFAULT_REGION_SETTING_ENTRY, MAX_MAPGEN_HEIGHT, MAX_MAPGEN_WIDTH, MIN_MAPGEN_HEIGHT,
+    MIN_MAPGEN_WIDTH, MapgenCellCoordinates, OvermapCoordinates,
 };
 use comfy_bounded_ints::types::Bound_u32;
 use derive_more::Display;
@@ -45,19 +41,17 @@ use std::sync::Arc;
 use strum::IntoEnumIterator;
 use strum_macros::{EnumIter, EnumString};
 use thiserror::Error;
+use crate::tileset::tilesheet::TilesheetCDDAId;
 
-pub const MAX_MAP_DATA_SIZE: UVec2 =
-    UVec2::new(MAX_MAPGEN_WIDTH, MAX_MAPGEN_HEIGHT);
+pub const MAX_MAP_DATA_SIZE: UVec2 = UVec2::new(MAX_MAPGEN_WIDTH, MAX_MAPGEN_HEIGHT);
 
-pub trait Place:
-    Debug + DynClone + Send + Sync + Downcast + DowncastSync + DowncastSend
-{
+pub trait Place: Debug + DynClone + Send + Sync + Downcast + DowncastSync + DowncastSend {
     fn apply_to_instantiation(
         &self,
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), anyhow::Error>;
 }
 
@@ -79,7 +73,7 @@ pub trait Property:
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        cdda_data: &CddaData,
+        cdda_data: &CDDAData,
     ) -> Result<(), anyhow::Error>;
 
     fn representation(
@@ -129,7 +123,7 @@ pub struct Cell {
     pub character: char,
 }
 
-#[derive(Debug, Default, Serialize, Eq, PartialEq)]
+#[derive(Debug, Default, Eq, PartialEq)]
 pub enum TileState {
     #[default]
     Normal,
@@ -137,7 +131,7 @@ pub enum TileState {
     Open,
 }
 
-#[derive(Debug, Serialize, Eq, PartialEq)]
+#[derive(Debug, Eq, PartialEq)]
 pub struct SetTile {
     id: TilesheetCDDAId,
     layer: TileLayer,
@@ -298,14 +292,9 @@ impl<'de> Visitor<'de> for PropertiesVisitor {
     where
         A: MapAccess<'de>,
     {
-        let mut properties: HashMap<
-            MappingKind,
-            HashMap<char, Arc<dyn Property>>,
-        > = HashMap::new();
+        let mut properties: HashMap<MappingKind, HashMap<char, Arc<dyn Property>>> = HashMap::new();
 
-        while let Some((kind, inner_map)) =
-            map.next_entry::<MappingKind, HashMap<char, Value>>()?
-        {
+        while let Some((kind, inner_map)) = map.next_entry::<MappingKind, HashMap<char, Value>>()? {
             let mut transformed_inner_map = HashMap::new();
             for (char_key, value) in inner_map {
                 let property = match value_to_property(kind.clone(), value) {
@@ -373,8 +362,7 @@ impl Default for MapGen {
                 cells.insert(UVec2::new(x, y), Cell { character: ' ' });
             }
         }
-        let fill =
-            Some(DistributionInner::Normal(CDDAIdentifier::from("t_grass")));
+        let fill = Some(DistributionInner::Normal(CDDAIdentifier::from("t_grass")));
 
         let mut properties = HashMap::new();
         for kind in MappingKind::iter() {
@@ -428,11 +416,8 @@ pub trait CalculateParameters: Clone + Debug {
     fn calculate_parameters(
         &self,
         mapgen: &MapGen,
-        cdda_data: &CddaData,
-    ) -> Result<
-        IndexMap<ParameterIdentifier, CDDAIdentifier>,
-        CalculateParametersError,
-    >;
+        cdda_data: &CDDAData,
+    ) -> Result<IndexMap<ParameterIdentifier, CDDAIdentifier>, CalculateParametersError>;
 }
 
 #[derive(Debug, Clone)]
@@ -442,11 +427,8 @@ impl CalculateParameters for CalculateRandomParameters {
     fn calculate_parameters(
         &self,
         mapgen: &MapGen,
-        cdda_data: &CddaData,
-    ) -> Result<
-        IndexMap<ParameterIdentifier, CDDAIdentifier>,
-        CalculateParametersError,
-    > {
+        cdda_data: &CDDAData,
+    ) -> Result<IndexMap<ParameterIdentifier, CDDAIdentifier>, CalculateParametersError> {
         let mut calculated_parameters = IndexMap::new();
 
         for (id, parameter) in mapgen.parameters.iter() {
@@ -459,11 +441,11 @@ impl CalculateParameters for CalculateRandomParameters {
         }
 
         for mapgen_value in mapgen.palettes.iter() {
-            let id = mapgen_value
-                .get_random_identifier(&mut rng(), &calculated_parameters)?;
-            let palette = cdda_data.palettes.get(&id).ok_or(
-                CalculateParametersError::MissingPalette(id.to_string()),
-            )?;
+            let id = mapgen_value.get_random_identifier(&mut rng(), &calculated_parameters)?;
+            let palette = cdda_data
+                .palettes
+                .get(&id)
+                .ok_or(CalculateParametersError::MissingPalette(id.to_string()))?;
 
             palette
                 .calculate_parameters(&mut rng(), &cdda_data.palettes)?
@@ -493,15 +475,11 @@ impl MapGen {
     pub fn instantiate(
         &self,
         calculate_parameters_strategy: impl CalculateParameters,
-        cdda_data: &CddaData,
+        cdda_data: &CDDAData,
         // TODO: Error
     ) -> Result<InstantiatedMapgen<ParametersCalculated>, ()> {
         let mut instantiated_mapgen = InstantiatedMapgen::new()
-            .calculate_parameters(
-                calculate_parameters_strategy,
-                self,
-                cdda_data,
-            )
+            .calculate_parameters(calculate_parameters_strategy, self, cdda_data)
             .unwrap();
 
         self.instantiate_tiles(&mut instantiated_mapgen, cdda_data)
@@ -513,7 +491,7 @@ impl MapGen {
     fn instantiate_tiles(
         &self,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
-        cdda_data: &CddaData,
+        cdda_data: &CDDAData,
     ) -> Result<(), GetMappedCDDAIdsError> {
         let region_settings = cdda_data
             .region_settings
@@ -525,11 +503,8 @@ impl MapGen {
             Some(id) => Some(replace_region_setting(
                 // TODO: Meaby turn this into a single rng()
                 &mut rng(),
-                &id.get_random_identifier(
-                    &mut rng(),
-                    &instantiation.calculated_parameters.0,
-                )
-                .unwrap(),
+                &id.get_random_identifier(&mut rng(), &instantiation.calculated_parameters.0)
+                    .unwrap(),
                 region_settings,
             )),
         };
@@ -538,44 +513,44 @@ impl MapGen {
         match &self.predecessor {
             None => {},
             Some(predecessor_id) => {
-                let predecessor =
-                    cdda_data.overmap_terrains.get(predecessor_id)
-                        .ok_or(GetMappedCDDAIdsError::MissingOvermapTerrainForPredecessor(predecessor_id.0.clone()))?;
-
-                let predecessor_map_data = match &predecessor
-                    .mapgen
-                    .clone()
-                    .unwrap_or_default()
-                    .first()
-                {
-                    None => {
-                        // This terrain is defined in a json file, so we can just search for it
-                        cdda_data.map_data.get(predecessor_id).ok_or(GetMappedCDDAIdsError::MissingMapgenEntryForPredecessor(predecessor_id.0.clone()))?
-                    }
-                    Some(omtm) => cdda_data.map_data.get(&omtm.builtin).expect(
-                        format!(
-                            "Hardcoded Map data for the predecessor {} to exist",
-                            omtm.builtin
-                        ).as_str(),
+                let predecessor = cdda_data.overmap_terrains.get(predecessor_id).ok_or(
+                    GetMappedCDDAIdsError::MissingOvermapTerrainForPredecessor(
+                        predecessor_id.0.clone(),
                     ),
-                };
+                )?;
+
+                let predecessor_map_data =
+                    match &predecessor.mapgen.clone().unwrap_or_default().first() {
+                        None => {
+                            // This terrain is defined in a json file, so we can just search for it
+                            cdda_data.map_data.get(predecessor_id).ok_or(
+                                GetMappedCDDAIdsError::MissingMapgenEntryForPredecessor(
+                                    predecessor_id.0.clone(),
+                                ),
+                            )?
+                        },
+                        Some(omtm) => cdda_data.map_data.get(&omtm.builtin).expect(
+                            format!(
+                                "Hardcoded Map data for the predecessor {} to exist",
+                                omtm.builtin
+                            )
+                            .as_str(),
+                        ),
+                    };
 
                 let instantiated_predecessor = predecessor_map_data
                     .instantiate(CalculateRandomParameters, cdda_data)
                     .unwrap();
 
-                predecessor_map_data
-                    .instantiate_tiles(instantiation, cdda_data)?;
+                predecessor_map_data.instantiate_tiles(instantiation, cdda_data)?;
 
-                instantiation.instantiated_tiles =
-                    instantiated_predecessor.instantiated_tiles;
+                instantiation.instantiated_tiles = instantiated_predecessor.instantiated_tiles;
             },
         }
 
         for (position, cell) in self.cells.iter() {
-            let transformed_position = MapgenCellCoordinates::from(
-                self.transform_coordinates(position),
-            );
+            let transformed_position =
+                MapgenCellCoordinates::from(self.transform_coordinates(position));
 
             // If there was no id added from the predecessor mapgen, we will add the fill sprite here
             match instantiation
@@ -586,12 +561,10 @@ impl MapGen {
                     let mut mapped_ids = InstantiatedTile::default();
 
                     mapped_ids.terrain = fill_terrain_sprite.clone().map(|s| {
-                        MappedCDDAId::simple(TilesheetCDDAId::simple(
-                            replace_region_setting(
-                                &mut rng(),
-                                &s,
-                                region_settings,
-                            ),
+                        PlacedCDDAObject::simple(replace_region_setting(
+                            &mut rng(),
+                            &s,
+                            region_settings,
                         ))
                     });
 
@@ -601,40 +574,31 @@ impl MapGen {
                 },
                 Some(mapped_ids) => {
                     if mapped_ids.terrain.is_none() {
-                        mapped_ids.terrain =
-                            fill_terrain_sprite.clone().map(|s| {
-                                MappedCDDAId::simple(TilesheetCDDAId::simple(
-                                    replace_region_setting(
-                                        &mut rng(),
-                                        &s,
-                                        region_settings,
-                                    ),
-                                ))
-                            })
+                        mapped_ids.terrain = fill_terrain_sprite.clone().map(|s| {
+                            PlacedCDDAObject::simple(replace_region_setting(
+                                &mut rng(),
+                                &s,
+                                region_settings,
+                            ))
+                        })
                     }
                 },
             };
 
             for mapping_kind in MappingKind::iter() {
-                let property = match self
-                    .get_random_property_from_character_recursive(
-                        &mut rng(),
-                        instantiation,
-                        cell.character,
-                        &mapping_kind,
-                        cdda_data,
-                    ) {
+                let property = match self.get_random_property_from_character_recursive(
+                    &mut rng(),
+                    instantiation,
+                    cell.character,
+                    &mapping_kind,
+                    cdda_data,
+                ) {
                     None => continue,
                     Some(p) => p,
                 };
 
                 property
-                    .apply_to_instantiation(
-                        self,
-                        instantiation,
-                        position.clone(),
-                        cdda_data,
-                    )
+                    .apply_to_instantiation(self, instantiation, position.clone(), cdda_data)
                     .unwrap();
             }
         }
@@ -645,8 +609,7 @@ impl MapGen {
 
                 for _ in 0..upper_bound {
                     let position = place.coordinates();
-                    let transformed_position =
-                        self.transform_coordinates(&position);
+                    let transformed_position = self.transform_coordinates(&position);
 
                     // We only want to place one in place.chance times
                     let rand_chance_num = rng().random_range(0..=100);
@@ -678,7 +641,7 @@ impl MapGen {
         instantiation: &InstantiatedMapgen<ParametersCalculated>,
         character: char,
         mapping_kind: &MappingKind,
-        cdda_data: &CddaData,
+        cdda_data: &CDDAData,
     ) -> Option<Arc<dyn Property>> {
         match self.properties.get(&mapping_kind) {
             None => {},
@@ -691,23 +654,18 @@ impl MapGen {
         // If we don't find it, search the palettes from top to bottom
         for mapgen_value in self.palettes.iter() {
             let palette_id = mapgen_value
-                .get_random_identifier(
-                    rng,
-                    &instantiation.calculated_parameters.0,
-                )
+                .get_random_identifier(rng, &instantiation.calculated_parameters.0)
                 .ok()?;
 
             let palette = cdda_data.palettes.get(&palette_id)?;
 
-            if let Some(p) = palette
-                .get_random_property_from_character_recursive(
-                    rng,
-                    instantiation,
-                    character,
-                    mapping_kind,
-                    cdda_data,
-                )
-            {
+            if let Some(p) = palette.get_random_property_from_character_recursive(
+                rng,
+                instantiation,
+                character,
+                mapping_kind,
+                cdda_data,
+            ) {
                 return Some(p);
             }
         }
@@ -722,32 +680,27 @@ impl MapGen {
 
         match self.rotation {
             MapDataRotation::Deg0 => position.clone(),
-            MapDataRotation::Deg90 => {
-                UVec2::new(map_height - 1 - position.y, position.x)
+            MapDataRotation::Deg90 => UVec2::new(map_height - 1 - position.y, position.x),
+            MapDataRotation::Deg180 => {
+                UVec2::new(map_width - 1 - position.x, map_height - 1 - position.y)
             },
-            MapDataRotation::Deg180 => UVec2::new(
-                map_width - 1 - position.x,
-                map_height - 1 - position.y,
-            ),
-            MapDataRotation::Deg270 => {
-                UVec2::new(position.y, map_width - 1 - position.x)
-            },
+            MapDataRotation::Deg270 => UVec2::new(position.y, map_width - 1 - position.x),
         }
     }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, Default)]
-pub struct MappedCDDAId {
-    pub tilesheet_id: TilesheetCDDAId,
+pub struct PlacedCDDAObject {
+    pub cdda_object_id: CDDAIdentifier,
     pub rotation: Rotation,
     pub is_broken: bool,
     pub is_open: bool,
 }
 
-impl From<TilesheetCDDAId> for MappedCDDAId {
-    fn from(value: TilesheetCDDAId) -> Self {
+impl From<CDDAIdentifier> for PlacedCDDAObject {
+    fn from(value: CDDAIdentifier) -> Self {
         Self {
-            tilesheet_id: value,
+            cdda_object_id: value,
             rotation: Default::default(),
             is_broken: false,
             is_open: false,
@@ -755,19 +708,19 @@ impl From<TilesheetCDDAId> for MappedCDDAId {
     }
 }
 
-impl MappedCDDAId {
-    pub fn simple(id: impl Into<TilesheetCDDAId>) -> Self {
+impl PlacedCDDAObject {
+    pub fn simple(id: impl Into<CDDAIdentifier>) -> Self {
         Self {
-            tilesheet_id: id.into(),
+            cdda_object_id: id.into(),
             rotation: Default::default(),
             is_broken: false,
             is_open: false,
         }
     }
 
-    ///
-    /// Some parts can have multiple variants; each variant can define the symbols and broken symbols,
-    /// also each variant is a tileset sprite, if the tileset defines one for the variant.
+    //
+    // Some parts can have multiple variants; each variant can define the symbols and broken symbols,
+    // also each variant is a tileset sprite, if the tileset defines one for the variant.
     //
     // If a part has variants, the specific variant can be specified in the vehicle prototype by
     // appending the variant to the part id after a # symbol. Thus, "frame#cross" is the "cross" variant of the "frame" part.
@@ -786,34 +739,34 @@ impl MappedCDDAId {
     // ( If still no match is found then the looks_like field of vp_seat_leather is used and tileset looks for: )
     //
     //     vp_seat
-    ///
-    ///
-    pub fn slice_right(&self) -> MappedCDDAId {
-        let new_postfix = self
-            .tilesheet_id
-            .postfix
-            .clone()
-            .map(|p| p.rsplit_once('_').map(|(s, _)| s.to_string()));
-
-        MappedCDDAId {
-            tilesheet_id: TilesheetCDDAId {
-                id: self.tilesheet_id.id.clone(),
-                prefix: self.tilesheet_id.prefix.clone(),
-                postfix: new_postfix.flatten(),
-            },
-            rotation: self.rotation.clone(),
-            is_broken: self.is_broken.clone(),
-            is_open: self.is_open.clone(),
-        }
-    }
+    //
+    //
+    // pub fn slice_right(&self) -> PlacedCDDAObject {
+    //     let new_postfix = self
+    //         .cdda_object_id
+    //         .postfix
+    //         .clone()
+    //         .map(|p| p.rsplit_once('_').map(|(s, _)| s.to_string()));
+    //
+    //     PlacedCDDAObject {
+    //         cdda_object_id: TilesheetCDDAId {
+    //             id: self.cdda_object_id.id.clone(),
+    //             prefix: self.cdda_object_id.prefix.clone(),
+    //             postfix: new_postfix.flatten(),
+    //         },
+    //         rotation: self.rotation.clone(),
+    //         is_broken: self.is_broken.clone(),
+    //         is_open: self.is_open.clone(),
+    //     }
+    // }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, Default)]
 pub struct InstantiatedTile {
-    pub terrain: Option<MappedCDDAId>,
-    pub furniture: Option<MappedCDDAId>,
-    pub monster: Option<MappedCDDAId>,
-    pub field: Option<MappedCDDAId>,
+    pub terrain: Option<PlacedCDDAObject>,
+    pub furniture: Option<PlacedCDDAObject>,
+    pub monster: Option<PlacedCDDAObject>,
+    pub field: Option<PlacedCDDAObject>,
 }
 
 impl InstantiatedTile {
@@ -839,9 +792,7 @@ impl InstantiatedTile {
 pub trait CalculatedParametersMarker {}
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
-pub struct ParametersCalculated(
-    pub IndexMap<ParameterIdentifier, CDDAIdentifier>,
-);
+pub struct ParametersCalculated(pub IndexMap<ParameterIdentifier, CDDAIdentifier>);
 
 impl CalculatedParametersMarker for ParametersCalculated {}
 
@@ -851,9 +802,7 @@ pub struct ParametersNotCalculated;
 impl CalculatedParametersMarker for ParametersNotCalculated {}
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
-pub struct InstantiatedMapgen<
-    Params: CalculatedParametersMarker = ParametersNotCalculated,
-> {
+pub struct InstantiatedMapgen<Params: CalculatedParametersMarker = ParametersNotCalculated> {
     pub calculated_parameters: Params,
     pub instantiated_tiles: HashMap<MapgenCellCoordinates, InstantiatedTile>,
 }
@@ -870,13 +819,9 @@ impl InstantiatedMapgen<ParametersNotCalculated> {
         self,
         calculate_parameters_strategy: impl CalculateParameters,
         from_mapgen: &MapGen,
-        cdda_data: &CddaData,
-    ) -> Result<
-        InstantiatedMapgen<ParametersCalculated>,
-        CalculateParametersError,
-    > {
-        let params = calculate_parameters_strategy
-            .calculate_parameters(from_mapgen, cdda_data)?;
+        cdda_data: &CDDAData,
+    ) -> Result<InstantiatedMapgen<ParametersCalculated>, CalculateParametersError> {
+        let params = calculate_parameters_strategy.calculate_parameters(from_mapgen, cdda_data)?;
 
         Ok(InstantiatedMapgen {
             calculated_parameters: ParametersCalculated(params),
@@ -920,7 +865,7 @@ impl InstantiatedMapgen<ParametersCalculated> {
     pub fn place_terrain(
         &mut self,
         position: MapgenCellCoordinates,
-        terrain: impl Into<MappedCDDAId>,
+        terrain: impl Into<PlacedCDDAObject>,
     ) {
         let tile = self.get_or_create_tile_at_position(position);
         tile.terrain = Some(terrain.into());
@@ -929,7 +874,7 @@ impl InstantiatedMapgen<ParametersCalculated> {
     pub fn place_furniture(
         &mut self,
         position: MapgenCellCoordinates,
-        furniture: impl Into<MappedCDDAId>,
+        furniture: impl Into<PlacedCDDAObject>,
     ) {
         let tile = self.get_or_create_tile_at_position(position);
         tile.furniture = Some(furniture.into());
@@ -938,7 +883,7 @@ impl InstantiatedMapgen<ParametersCalculated> {
     pub fn place_monster(
         &mut self,
         position: MapgenCellCoordinates,
-        monster: impl Into<MappedCDDAId>,
+        monster: impl Into<PlacedCDDAObject>,
     ) {
         let tile = self.get_or_create_tile_at_position(position);
         tile.monster = Some(monster.into());
@@ -947,7 +892,7 @@ impl InstantiatedMapgen<ParametersCalculated> {
     pub fn place_field(
         &mut self,
         position: MapgenCellCoordinates,
-        field: impl Into<MappedCDDAId>,
+        field: impl Into<PlacedCDDAObject>,
     ) {
         let tile = self.get_or_create_tile_at_position(position);
         tile.field = Some(field.into());
@@ -957,8 +902,7 @@ impl InstantiatedMapgen<ParametersCalculated> {
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct InstantiatedOvermap {
     pub config: InstancedOvermapConfig,
-    pub instantiated_mapgens:
-        HashMap<OvermapCoordinates, InstantiatedMapgen<ParametersCalculated>>,
+    pub instantiated_mapgens: HashMap<OvermapCoordinates, InstantiatedMapgen<ParametersCalculated>>,
 }
 
 impl InstantiatedOvermap {
@@ -973,14 +917,12 @@ impl InstantiatedOvermap {
         &self,
         coords: &UVec2,
         layer: &TileLayer,
-    ) -> Option<MappedCDDAId> {
+    ) -> Option<PlacedCDDAObject> {
         let overmap_coordinates = self.to_overmap_coordinates(coords);
         let mapgen = self.instantiated_mapgens.get(&overmap_coordinates)?;
 
-        let local_mapgen_coordinates = UVec2::new(
-            coords.x % MAX_MAPGEN_WIDTH,
-            coords.y % MAX_MAPGEN_HEIGHT,
-        );
+        let local_mapgen_coordinates =
+            UVec2::new(coords.x % MAX_MAPGEN_WIDTH, coords.y % MAX_MAPGEN_HEIGHT);
         let tile = mapgen
             .instantiated_tiles
             .get(&MapgenCellCoordinates::from(local_mapgen_coordinates))?;
@@ -1051,8 +993,8 @@ impl Overmap {
 
         let mut maps = HashMap::new();
 
-        let is_bigger_than_default = size_value.x <= MAX_MAP_DATA_SIZE.x
-            || size_value.y <= MAX_MAP_DATA_SIZE.y;
+        let is_bigger_than_default =
+            size_value.x <= MAX_MAP_DATA_SIZE.x || size_value.y <= MAX_MAP_DATA_SIZE.y;
 
         match is_bigger_than_default {
             false => {
@@ -1060,13 +1002,8 @@ impl Overmap {
                     for x in 0..(size_value.x / MAX_MAP_DATA_SIZE.x) {
                         let mut map_data = MapGen::default();
 
-                        map_data.id = CDDAIdentifier(format!(
-                            "{}_{}_{}_{}",
-                            project_name.clone(),
-                            x,
-                            y,
-                            z
-                        ));
+                        map_data.id =
+                            CDDAIdentifier(format!("{}_{}_{}_{}", project_name.clone(), x, y, z));
 
                         maps.insert(UVec2::new(x, y).into(), map_data);
                     }
@@ -1086,16 +1023,15 @@ impl Overmap {
     pub fn instantiate(
         &self,
         calculate_parameter_strategy: impl CalculateParameters,
-        cdda_data: &CddaData,
+        cdda_data: &CDDAData,
     ) -> Result<InstantiatedOvermap, ()> {
         let mut instantiated_mapgens = HashMap::new();
 
         for (map_coordinates, mapgen) in self.maps.iter() {
-            let instantiated_mapgen = mapgen
-                .instantiate(calculate_parameter_strategy.clone(), cdda_data)?;
+            let instantiated_mapgen =
+                mapgen.instantiate(calculate_parameter_strategy.clone(), cdda_data)?;
 
-            instantiated_mapgens
-                .insert(map_coordinates.clone(), instantiated_mapgen);
+            instantiated_mapgens.insert(map_coordinates.clone(), instantiated_mapgen);
         }
 
         Ok(InstantiatedOvermap {
@@ -1110,10 +1046,8 @@ impl Overmap {
         z: ZLevel,
     ) -> IVec3 {
         IVec3::new(
-            cell_coordinates.x as i32
-                + map_coordinates.x as i32 * MAX_MAP_DATA_SIZE.x as i32,
-            cell_coordinates.y as i32
-                + map_coordinates.y as i32 * MAX_MAP_DATA_SIZE.y as i32,
+            cell_coordinates.x as i32 + map_coordinates.x as i32 * MAX_MAP_DATA_SIZE.x as i32,
+            cell_coordinates.y as i32 + map_coordinates.y as i32 * MAX_MAP_DATA_SIZE.y as i32,
             z,
         )
     }

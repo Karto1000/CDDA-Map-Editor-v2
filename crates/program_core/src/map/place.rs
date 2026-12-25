@@ -1,7 +1,5 @@
-use crate::cdda_data::store::CddaData;
-use crate::map::{
-    InstantiatedMapgen, MapGen, ParametersCalculated, Place, Property,
-};
+use crate::cdda_data::store::CDDAData;
+use crate::map::{InstantiatedMapgen, MapGen, ParametersCalculated, Place, Property};
 use crate::properties::{FurnitureProperty, NestedProperty, TerrainProperty};
 use anyhow::Error;
 use glam::UVec2;
@@ -17,14 +15,10 @@ impl Place for PlaceTerrain {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
-        self.visible.apply_to_instantiation(
-            mapgen,
-            instantiation,
-            position,
-            json_data,
-        )
+        self.visible
+            .apply_to_instantiation(mapgen, instantiation, position, json_data)
     }
 }
 
@@ -39,14 +33,10 @@ impl Place for PlaceFurniture {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
-        self.visible.apply_to_instantiation(
-            mapgen,
-            instantiation,
-            position,
-            json_data,
-        )
+        self.visible
+            .apply_to_instantiation(mapgen, instantiation, position, json_data)
     }
 }
 
@@ -61,13 +51,9 @@ impl Place for PlaceNested {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
-        self.nested_property.apply_to_instantiation(
-            mapgen,
-            instantiation,
-            position,
-            json_data,
-        )
+        self.nested_property
+            .apply_to_instantiation(mapgen, instantiation, position, json_data)
     }
 }

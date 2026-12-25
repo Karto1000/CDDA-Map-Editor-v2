@@ -1,15 +1,15 @@
 use crate::cdda_data::GetIdentifier;
 use crate::cdda_data::KnownCataVariant;
-use crate::cdda_data::store::CddaData;
+use crate::cdda_data::store::CDDAData;
 use crate::map::map_data::{MapGenItem, MapGenMonsters};
 use crate::map::{
-    CalculateParametersError, InstantiatedMapgen, MapGen, MappingKind,
-    ParametersCalculated, Property, SetTile,
+    CalculateParametersError, InstantiatedMapgen, MapGen, MappingKind, ParametersCalculated,
+    Property, SetTile,
 };
 use crate::properties::{FurnitureProperty, MonstersProperty, TerrainProperty};
 use cdda_lib::types::{
-    CDDADistributionInner, CDDAIdentifier, Comment, Distribution, MapGenValue,
-    MeabyVec, MeabyWeighted, ParameterIdentifier, Switch,
+    CDDADistributionInner, CDDAIdentifier, Comment, Distribution, MapGenValue, MeabyVec,
+    MeabyWeighted, ParameterIdentifier, Switch,
 };
 use futures_lite::StreamExt;
 use glam::IVec2;
@@ -203,14 +203,9 @@ impl CDDAPalette {
         &self,
         rng: &mut impl Rng,
         all_palettes: &Palettes,
-    ) -> Result<
-        IndexMap<ParameterIdentifier, CDDAIdentifier>,
-        CalculateParametersError,
-    > {
-        let mut calculated_parameters: IndexMap<
-            ParameterIdentifier,
-            CDDAIdentifier,
-        > = IndexMap::new();
+    ) -> Result<IndexMap<ParameterIdentifier, CDDAIdentifier>, CalculateParametersError> {
+        let mut calculated_parameters: IndexMap<ParameterIdentifier, CDDAIdentifier> =
+            IndexMap::new();
 
         for (id, parameter) in self.parameters.iter() {
             calculated_parameters.insert(
@@ -223,8 +218,7 @@ impl CDDAPalette {
         }
 
         for mapgen_value in self.palettes.iter() {
-            let id = mapgen_value
-                .get_random_identifier(rng, &calculated_parameters)?;
+            let id = mapgen_value.get_random_identifier(rng, &calculated_parameters)?;
 
             all_palettes
                 .get(&id)
@@ -245,7 +239,7 @@ impl CDDAPalette {
         instantiation: &InstantiatedMapgen<ParametersCalculated>,
         character: char,
         mapping_kind: &MappingKind,
-        cdda_data: &CddaData,
+        cdda_data: &CDDAData,
     ) -> Option<Arc<dyn Property>> {
         match self.properties.get(&mapping_kind) {
             None => {},
@@ -258,23 +252,18 @@ impl CDDAPalette {
         // If we don't find it, search the palettes from top to bottom
         for mapgen_value in self.palettes.iter() {
             let palette_id = mapgen_value
-                .get_random_identifier(
-                    rng,
-                    &instantiation.calculated_parameters.0,
-                )
+                .get_random_identifier(rng, &instantiation.calculated_parameters.0)
                 .ok()?;
 
             let palette = cdda_data.palettes.get(&palette_id)?;
 
-            if let Some(p) = palette
-                .get_random_property_from_character_recursive(
-                    rng,
-                    instantiation,
-                    character,
-                    mapping_kind,
-                    cdda_data,
-                )
-            {
+            if let Some(p) = palette.get_random_property_from_character_recursive(
+                rng,
+                instantiation,
+                character,
+                mapping_kind,
+                cdda_data,
+            ) {
                 return Some(p);
             }
         }
@@ -282,11 +271,7 @@ impl CDDAPalette {
         None
     }
 
-    fn get_path_from_ident(
-        &self,
-        id: &CDDAIdentifier,
-        json_data: &CddaData,
-    ) -> Vec<PathBuf> {
+    fn get_path_from_ident(&self, id: &CDDAIdentifier, json_data: &CDDAData) -> Vec<PathBuf> {
         match json_data.palettes.get(&id) {
             None => vec![],
             Some(p) => p.get_source(json_data),
@@ -297,7 +282,7 @@ impl CDDAPalette {
         &self,
         param: &ParameterIdentifier,
         fallback: &Option<CDDAIdentifier>,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Vec<PathBuf> {
         let parameter = match self.parameters.get(param) {
             None => {
@@ -319,9 +304,7 @@ impl CDDAPalette {
 
         match fallback {
             None => {},
-            Some(f) => {
-                source.append(&mut self.get_path_from_ident(f, json_data))
-            },
+            Some(f) => source.append(&mut self.get_path_from_ident(f, json_data)),
         }
 
         let values = parameter.default.distribution.clone().into_values();
@@ -337,7 +320,7 @@ impl CDDAPalette {
         &self,
         switch: &Switch,
         cases: &HashMap<CDDAIdentifier, CDDAIdentifier>,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Vec<PathBuf> {
         let mut source = vec![];
 
@@ -356,7 +339,7 @@ impl CDDAPalette {
         source
     }
 
-    pub fn get_source(&self, json_data: &CddaData) -> Vec<PathBuf> {
+    pub fn get_source(&self, json_data: &CDDAData) -> Vec<PathBuf> {
         let mut source = vec![];
 
         if let Some(source_path) = &self.source {
@@ -369,10 +352,7 @@ impl CDDAPalette {
             for palette in refs {
                 let palette = match json_data.palettes.get(&palette) {
                     None => {
-                        info!(
-                            "Palette {} not found as ref in {}",
-                            palette, self.id
-                        );
+                        info!("Palette {} not found as ref in {}", palette, self.id);
                         continue;
                     },
                     Some(p) => p,

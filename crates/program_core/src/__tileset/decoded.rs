@@ -17,12 +17,7 @@ pub struct DecodedTilesheet {
 }
 
 impl DecodedTilesheet {
-    pub fn new(
-        width: u32,
-        height: u32,
-        pixels: Vec<u8>,
-        tile_size: UVec2,
-    ) -> Self {
+    pub fn new(width: u32, height: u32, pixels: Vec<u8>, tile_size: UVec2) -> Self {
         let tiles_per_row = if tile_size.x == 0 {
             0
         } else {
@@ -39,10 +34,7 @@ impl DecodedTilesheet {
     }
 
     pub fn tile_count(&self) -> u32 {
-        if self.tile_size.x == 0
-            || self.tile_size.y == 0
-            || self.tiles_per_row == 0
-        {
+        if self.tile_size.x == 0 || self.tile_size.y == 0 || self.tiles_per_row == 0 {
             return 0;
         }
 

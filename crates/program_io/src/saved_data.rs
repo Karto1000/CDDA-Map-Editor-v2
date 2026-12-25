@@ -1,9 +1,9 @@
 //! `config.json` (program data) on disk.
 use crate::format::{Load, Save, SaveError};
 use anyhow::Error;
+use program_core::app_data::SavedData;
 use std::fs;
 use std::path::PathBuf;
-use program_core::app_data::SavedData;
 
 pub struct ProgramDataSaver {
     pub path: PathBuf,
@@ -51,11 +51,7 @@ impl ProgramDataLoader {
 
 /// Where the app keeps `config.json` and per project saves.
 pub fn default_config_dir() -> PathBuf {
-    match directories::ProjectDirs::from(
-        "de",
-        "cdda-map-editor",
-        "cdda-map-editor",
-    ) {
+    match directories::ProjectDirs::from("de", "cdda-map-editor", "cdda-map-editor") {
         Some(dirs) => dirs.config_dir().to_path_buf(),
         None => PathBuf::from("program_data"),
     }

@@ -1,14 +1,12 @@
-use crate::cdda_data::TileLayer;
-use crate::cdda_data::store::CddaData;
-use crate::map::{InstantiatedOvermapStack, MAX_MAP_DATA_SIZE, MappedCDDAId};
+use crate::__tileset::legacy_tileset::{FallbackSpriteIndex, Rotated, SpriteIndex, Tilesheet};
+use crate::__tileset::{
+    GetSprite, PickRandomSpriteFromMappedIdContext, PickSpriteIndex, RandomSpritePicker, Sprite,
+    SpriteLayer,
+};
 use crate::app_data::ZLevel;
-use crate::tileset::legacy_tileset::{
-    FallbackSpriteIndex, Rotated, SpriteIndex, Tilesheet,
-};
-use crate::tileset::{
-    GetSprite, PickRandomSpriteFromMappedIdContext, PickSpriteIndex,
-    RandomSpritePicker, Sprite, SpriteLayer,
-};
+use crate::cdda_data::TileLayer;
+use crate::cdda_data::store::CDDAData;
+use crate::map::{InstantiatedOvermapStack, MAX_MAP_DATA_SIZE, PlacedCDDAObject};
 use cdda_lib::types::MeabyVec;
 use glam::UVec2;
 use rand::rng;
@@ -19,7 +17,7 @@ use std::hash::{Hash, Hasher};
 use strum::IntoEnumIterator;
 
 pub fn instantiate_sprite(
-    id: &MappedCDDAId,
+    id: &PlacedCDDAObject,
     sprite: &Sprite,
     sprite_layer: SpriteLayer,
     indices: Rotated<MeabyVec<SpriteIndex>>,
@@ -57,23 +55,21 @@ pub fn get_sprites_from_instantiated_overmaps_stack(
     instantiated_overmap_stack: &InstantiatedOvermapStack,
     tilesheet: Option<&Tilesheet>,
     fallback_tilesheet: &Tilesheet,
-    cdda_data: &CddaData,
+    cdda_data: &CDDAData,
 ) -> InstancedSprites {
     let mut instanced_sprites: InstancedSprites = InstancedSprites::default();
 
     let mut temp_rng = rng();
     let mut random_sprite_picker = RandomSpritePicker::new(&mut temp_rng);
 
-    for (z, overmap) in instantiated_overmap_stack.instantiated_overmaps.iter()
-    {
-        for (overmap_coordinates, mapgen) in overmap.instantiated_mapgens.iter()
-        {
+    for (z, overmap) in instantiated_overmap_stack.instantiated_overmaps.iter() {
+        for (overmap_coordinates, mapgen) in overmap.instantiated_mapgens.iter() {
             let instanced_tiles = mapgen
                 .instantiated_tiles
                 .iter()
                 .map(|(tile_coordinates, tile)| {
-                    let tile_overmap_coordinates = tile_coordinates.uvec()
-                        + overmap_coordinates * MAX_MAP_DATA_SIZE;
+                    let tile_overmap_coordinates =
+                        tile_coordinates.uvec() + overmap_coordinates * MAX_MAP_DATA_SIZE;
 
                     let mut instanced_sprites_for_tile: HashMap<
                         TileLayer,
@@ -93,90 +89,88 @@ pub fn get_sprites_from_instantiated_overmaps_stack(
 
                         match tilesheet {
                             None => {
-                                let fallback_index = fallback_tilesheet
-                                    .get_fallback(id, cdda_data);
+                                let fallback_index = fallback_tilesheet.get_fallback(id, cdda_data);
 
-                                let instanced_fallback =
-                                    InstancedFallbackSprite {
+                                let instanced_fallback = InstancedFallbackSprite {
+                                    position: tile_overmap_coordinates,
+                                    index: *fallback_index,
+                                    z: *z,
+                                };
+
+                                instanced_sprites_for_tile.insert(
+                                    tile_layer,
+                                    (None, Some(InstancedSprite::Fallback(instanced_fallback))),
+                                );
+                            },
+                            Some(t) => match t.get_sprite(id, cdda_data) {
+                                None => {
+                                    let fallback_index = t.get_fallback(id, cdda_data);
+
+                                    let instanced_fallback = InstancedFallbackSprite {
                                         position: tile_overmap_coordinates,
                                         index: *fallback_index,
                                         z: *z,
                                     };
 
-                                instanced_sprites_for_tile.insert(
-                                    tile_layer,
-                                    (
-                                        None,
-                                        Some(InstancedSprite::Fallback(
-                                            instanced_fallback,
-                                        )),
-                                    ),
-                                );
-                            }
-                            Some(t) => match t.get_sprite(id, cdda_data) {
-                                None => {
-                                    let fallback_index =
-                                        t.get_fallback(id, cdda_data);
-
-                                    let instanced_fallback =
-                                        InstancedFallbackSprite {
-                                            position: tile_overmap_coordinates,
-                                            index: *fallback_index,
-                                            z: *z,
-                                        };
-
                                     instanced_sprites_for_tile.insert(
                                         tile_layer,
-                                        (
-                                            None,
-                                            Some(InstancedSprite::Fallback(
-                                                instanced_fallback,
-                                            )),
-                                        ),
+                                        (None, Some(InstancedSprite::Fallback(instanced_fallback))),
                                     );
-                                }
+                                },
                                 Some(sprite) => {
-                                    let adjacent = overmap
-                                        .get_adjacent_tile_identifiers(
-                                            &tile_overmap_coordinates,
-                                            &tile_layer,
-                                        );
-
-                                    let fg = random_sprite_picker.pick(
-                                        PickRandomSpriteFromMappedIdContext::new(id.clone(), adjacent.clone()),
-                                        sprite,
-                                        SpriteLayer::Fg,
-                                        tile_layer,
-                                        cdda_data,
-                                    ).map(|indices| instantiate_sprite(
-                                        id,
-                                        sprite,
-                                        SpriteLayer::Fg,
-                                        indices,
+                                    let adjacent = overmap.get_adjacent_tile_identifiers(
                                         &tile_overmap_coordinates,
-                                        *z,
-                                        tile_layer,
-                                    ));
+                                        &tile_layer,
+                                    );
 
-                                    let bg = random_sprite_picker.pick(
-                                        PickRandomSpriteFromMappedIdContext::new(id.clone(), adjacent.clone()),
-                                        sprite,
-                                        SpriteLayer::Bg,
-                                        tile_layer,
-                                        cdda_data,
-                                    ).map(|indices| instantiate_sprite(
-                                        id,
-                                        sprite,
-                                        SpriteLayer::Bg,
-                                        indices,
-                                        &tile_overmap_coordinates,
-                                        *z,
-                                        tile_layer,
-                                    ));
+                                    let fg = random_sprite_picker
+                                        .pick(
+                                            PickRandomSpriteFromMappedIdContext::new(
+                                                id.clone(),
+                                                adjacent.clone(),
+                                            ),
+                                            sprite,
+                                            SpriteLayer::Fg,
+                                            tile_layer,
+                                            cdda_data,
+                                        )
+                                        .map(|indices| {
+                                            instantiate_sprite(
+                                                id,
+                                                sprite,
+                                                SpriteLayer::Fg,
+                                                indices,
+                                                &tile_overmap_coordinates,
+                                                *z,
+                                                tile_layer,
+                                            )
+                                        });
 
-                                    instanced_sprites_for_tile
-                                        .insert(tile_layer, (fg, bg));
-                                }
+                                    let bg = random_sprite_picker
+                                        .pick(
+                                            PickRandomSpriteFromMappedIdContext::new(
+                                                id.clone(),
+                                                adjacent.clone(),
+                                            ),
+                                            sprite,
+                                            SpriteLayer::Bg,
+                                            tile_layer,
+                                            cdda_data,
+                                        )
+                                        .map(|indices| {
+                                            instantiate_sprite(
+                                                id,
+                                                sprite,
+                                                SpriteLayer::Bg,
+                                                indices,
+                                                &tile_overmap_coordinates,
+                                                *z,
+                                                tile_layer,
+                                            )
+                                        });
+
+                                    instanced_sprites_for_tile.insert(tile_layer, (fg, bg));
+                                },
                             },
                         }
                     }
@@ -215,10 +209,7 @@ pub struct InstancedSprites {
 }
 
 impl InstancedSprites {
-    pub fn insert_instanced_sprite(
-        &mut self,
-        instanced_sprite: InstancedSprite,
-    ) {
+    pub fn insert_instanced_sprite(&mut self, instanced_sprite: InstancedSprite) {
         match instanced_sprite {
             InstancedSprite::Static(s) => {
                 self.static_sprites.insert(s);
@@ -252,9 +243,7 @@ impl Hash for InstancedStaticSprite {
 
 impl PartialEq<Self> for InstancedStaticSprite {
     fn eq(&self, other: &Self) -> bool {
-        self.position.eq(&other.position)
-            && self.layer.eq(&other.layer)
-            && self.z.eq(&other.z)
+        self.position.eq(&other.position) && self.layer.eq(&other.layer) && self.z.eq(&other.z)
     }
 }
 
@@ -279,9 +268,7 @@ impl Hash for InstancedAnimatedSprite {
 
 impl PartialEq for InstancedAnimatedSprite {
     fn eq(&self, other: &Self) -> bool {
-        self.position.eq(&other.position)
-            && self.layer.eq(&other.layer)
-            && self.z.eq(&other.z)
+        self.position.eq(&other.position) && self.layer.eq(&other.layer) && self.z.eq(&other.z)
     }
 }
 

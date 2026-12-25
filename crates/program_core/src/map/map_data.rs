@@ -1,11 +1,9 @@
 use crate::cdda_data::item::CDDAItemGroupInPlace;
-use crate::map::CddaData;
+use crate::map::CDDAData;
 use crate::map::InstantiatedMapgen;
 use crate::map::MAX_MAP_DATA_SIZE;
 use crate::map::ParametersCalculated;
-use crate::map::map_data::IntoMapDataCollectionError::{
-    MissingNestedOmTerrain, MissingOmTerrain,
-};
+use crate::map::map_data::IntoMapDataCollectionError::{MissingNestedOmTerrain, MissingOmTerrain};
 use crate::map::place::{PlaceFurniture, PlaceNested, PlaceTerrain};
 use crate::map::{Cell, MapGen, MapGenNested, Place, Property};
 use crate::map::{MapDataFlag, MappingKind, Overmap};
@@ -17,16 +15,14 @@ use crate::properties::ToiletsProperty;
 use crate::properties::TrapsProperty;
 use crate::properties::VehiclesProperty;
 use crate::properties::{
-    FieldsProperty, FurnitureProperty, MonstersProperty, NestedProperty,
-    SignsProperty, TerrainProperty,
+    FieldsProperty, FurnitureProperty, MonstersProperty, NestedProperty, SignsProperty,
+    TerrainProperty,
 };
 use cdda_lib::types::{
-    CDDAIdentifier, CDDAString, DistributionInner, MapGenValue, MeabyVec,
-    MeabyWeighted, NumberOrRange, ParameterIdentifier, Weighted,
+    CDDAIdentifier, CDDAString, DistributionInner, MapGenValue, MeabyVec, MeabyWeighted,
+    NumberOrRange, ParameterIdentifier, Weighted,
 };
-use cdda_lib::{
-    MAX_MAPGEN_HEIGHT, MAX_MAPGEN_WIDTH, MIN_MAPGEN_HEIGHT, MIN_MAPGEN_WIDTH,
-};
+use cdda_lib::{MAX_MAPGEN_HEIGHT, MAX_MAPGEN_WIDTH, MIN_MAPGEN_HEIGHT, MIN_MAPGEN_WIDTH};
 use glam::UVec2;
 use indexmap::IndexMap;
 use paste::paste;
@@ -140,10 +136,7 @@ impl<'de> Deserialize<'de> for OmTerrainMatch {
         impl<'de> serde::de::Visitor<'de> for OmTerrainMatchVisitor {
             type Value = OmTerrainMatch;
 
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter,
-            ) -> std::fmt::Result {
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
                 formatter.write_str("string or map")
             }
 
@@ -173,17 +166,15 @@ impl<'de> Deserialize<'de> for OmTerrainMatch {
                             om_terrain_match_type = Some(map.next_value()?);
                         },
                         _ => {
-                            let _ =
-                                map.next_value::<serde::de::IgnoredAny>()?;
+                            let _ = map.next_value::<serde::de::IgnoredAny>()?;
                         },
                     }
                 }
 
-                let om_terrain = om_terrain.ok_or_else(|| {
-                    serde::de::Error::missing_field("om_terrain")
-                })?;
-                let om_terrain_match_type = om_terrain_match_type
-                    .unwrap_or(OmTerrainMatchType::Contains);
+                let om_terrain =
+                    om_terrain.ok_or_else(|| serde::de::Error::missing_field("om_terrain"))?;
+                let om_terrain_match_type =
+                    om_terrain_match_type.unwrap_or(OmTerrainMatchType::Contains);
 
                 Ok(OmTerrainMatch {
                     om_terrain,
@@ -204,15 +195,13 @@ impl OmTerrainMatch {
             OmTerrainMatchType::Type => {
                 // Strip any suffixes like rotation or linear directions
                 let base_type = ident.0.split('_').next().unwrap_or("");
-                let match_type =
-                    self.om_terrain.0.split('_').next().unwrap_or("");
+                let match_type = self.om_terrain.0.split('_').next().unwrap_or("");
                 base_type == match_type
             },
             OmTerrainMatchType::Subtype => {
                 // Match base type and linear type suffix
                 let parts: Vec<&str> = ident.0.split('_').collect();
-                let match_parts: Vec<&str> =
-                    self.om_terrain.0.split('_').collect();
+                let match_parts: Vec<&str> = self.om_terrain.0.split('_').collect();
 
                 if parts.len() >= 2 && match_parts.len() >= 2 {
                     parts[0] == match_parts[0] && parts[1] == match_parts[1]
@@ -224,8 +213,7 @@ impl OmTerrainMatch {
                 // Must be complete prefix with underscore delimiter
                 ident.0.starts_with(&self.om_terrain.0)
                     && (ident.0.len() == self.om_terrain.0.len()
-                        || ident.0.chars().nth(self.om_terrain.0.len())
-                            == Some('_'))
+                        || ident.0.chars().nth(self.om_terrain.0.len()) == Some('_'))
             },
             OmTerrainMatchType::Contains => {
                 // Simple substring match
@@ -275,9 +263,7 @@ impl Into<MapGenNested> for MapGenNestedIntermediate {
         };
 
         let neighbors = neighbors.map(|neighbors| {
-            HashMap::from_iter(
-                neighbors.into_iter().map(|(p, n)| (p, n.into_vec())),
-            )
+            HashMap::from_iter(neighbors.into_iter().map(|(p, n)| (p, n.into_vec())))
         });
 
         MapGenNested {
@@ -386,7 +372,7 @@ macro_rules! create_place_inner {
                     mapgen: &MapGen,
                     instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
                     position: UVec2,
-                    json_data: &CddaData,
+                    json_data: &CDDAData,
                ) -> Result<(), anyhow::Error> {
                     self.property.apply_to_instantiation(
                         mapgen,
@@ -530,9 +516,7 @@ macro_rules! impl_from {
     (
         $identifier: ident
     ) => {
-        impl IntoArcDyn<PlaceOuter<$identifier>>
-            for PlaceOuter<Arc<dyn Place>>
-        {
+        impl IntoArcDyn<PlaceOuter<$identifier>> for PlaceOuter<Arc<dyn Place>> {
             fn into_arc_dyn_place(
                 value: PlaceOuter<$identifier>,
                 local_x_coords: NumberOrRange<u32>,
@@ -570,8 +554,7 @@ impl IntoArcDyn<PlaceOuter<PlaceInnerMonster>> for PlaceOuter<Arc<dyn Place>> {
     ) -> Self {
         // TODO: Special case since both PlaceOuter and Monster can have a chance field which
         // causes one of these to not be set when deserializing so we do this here
-        value.inner.value.chance =
-            Some(NumberOrRange::Number(value.chance as u32));
+        value.inner.value.chance = Some(NumberOrRange::Number(value.chance as u32));
 
         PlaceOuter {
             x: local_x_coords,
@@ -591,8 +574,7 @@ impl IntoArcDyn<PlaceOuter<PlaceInnerMonsters>> for PlaceOuter<Arc<dyn Place>> {
     ) -> Self {
         // TODO: Special case since both PlaceOuter and Monster can have a chance field which
         // causes one of these to not be set when deserializing so we do this here
-        value.inner.value.chance =
-            Some(NumberOrRange::Number(value.chance as u32));
+        value.inner.value.chance = Some(NumberOrRange::Number(value.chance as u32));
 
         PlaceOuter {
             x: local_x_coords,
@@ -708,9 +690,7 @@ pub struct CDDAMapDataIntermediate {
 }
 
 impl CDDAMapDataIntermediate {
-    fn get_properties(
-        &self,
-    ) -> HashMap<MappingKind, HashMap<char, Arc<dyn Property>>> {
+    fn get_properties(&self) -> HashMap<MappingKind, HashMap<char, Arc<dyn Property>>> {
         let mut properties = HashMap::new();
 
         let mut terrain_map = HashMap::new();
@@ -890,8 +870,7 @@ impl CDDAMapDataIntermediate {
         &self,
         map_coordinates: UVec2,
     ) -> HashMap<MappingKind, Vec<PlaceOuter<Arc<dyn Place>>>> {
-        let mut place: HashMap<MappingKind, Vec<PlaceOuter<Arc<dyn Place>>>> =
-            HashMap::new();
+        let mut place: HashMap<MappingKind, Vec<PlaceOuter<Arc<dyn Place>>>> = HashMap::new();
         let map_size = self.object.mapgen_size.unwrap_or(MAX_MAP_DATA_SIZE);
 
         macro_rules! insert_place {
@@ -1049,8 +1028,7 @@ impl TryInto<Overmap> for CDDAMapDataIntermediate {
             Some(om) => {
                 if let OmTerrain::Nested(n) = om {
                     let num_rows = n.len();
-                    let num_cols =
-                        n.get(0).ok_or(MissingNestedOmTerrain)?.len();
+                    let num_cols = n.get(0).ok_or(MissingNestedOmTerrain)?.len();
 
                     for map_row_index in 0..num_rows {
                         for map_column_index in 0..num_cols {
@@ -1061,67 +1039,41 @@ impl TryInto<Overmap> for CDDAMapDataIntermediate {
                                 .ok_or(MissingNestedOmTerrain)?
                                 .clone();
 
-                            nested_terrain.push_str(
-                                format!("_{}", map_row_index).as_str(),
-                            );
-                            nested_terrain.push_str(
-                                format!("_{}", map_column_index).as_str(),
-                            );
+                            nested_terrain.push_str(format!("_{}", map_row_index).as_str());
+                            nested_terrain.push_str(format!("_{}", map_column_index).as_str());
 
-                            let mut nested_cells: IndexMap<UVec2, Cell> =
-                                IndexMap::new();
+                            let mut nested_cells: IndexMap<UVec2, Cell> = IndexMap::new();
 
                             match self.object.rows.clone() {
                                 None => {
-                                    for row in
-                                        MIN_MAPGEN_HEIGHT..MAX_MAPGEN_HEIGHT
-                                    {
-                                        for column in
-                                            MIN_MAPGEN_WIDTH..MAX_MAPGEN_WIDTH
-                                        {
+                                    for row in MIN_MAPGEN_HEIGHT..MAX_MAPGEN_HEIGHT {
+                                        for column in MIN_MAPGEN_WIDTH..MAX_MAPGEN_WIDTH {
                                             nested_cells.insert(
-                                                UVec2::new(
-                                                    column as u32,
-                                                    row as u32,
-                                                )
-                                                .into(),
+                                                UVec2::new(column as u32, row as u32).into(),
                                                 Cell { character: ' ' },
                                             );
                                         }
                                     }
                                 },
                                 Some(map_row_slice) => {
-                                    let new_slice: Vec<String> = map_row_slice
-                                        [map_row_index
-                                            * MAX_MAPGEN_HEIGHT as usize
-                                            ..map_row_index
-                                                * MAX_MAPGEN_HEIGHT as usize
-                                                + MAX_MAPGEN_HEIGHT as usize]
+                                    let new_slice: Vec<String> = map_row_slice[map_row_index
+                                        * MAX_MAPGEN_HEIGHT as usize
+                                        ..map_row_index * MAX_MAPGEN_HEIGHT as usize
+                                            + MAX_MAPGEN_HEIGHT as usize]
                                         .into_iter()
                                         .map(|str| {
                                             str.chars()
-                                                .skip(
-                                                    map_column_index
-                                                        * MAX_MAPGEN_WIDTH
-                                                            as usize,
-                                                )
+                                                .skip(map_column_index * MAX_MAPGEN_WIDTH as usize)
                                                 .take(MAX_MAPGEN_WIDTH as usize)
                                                 .collect::<String>()
                                         })
                                         .collect();
 
-                                    for (row_index, slice) in
-                                        new_slice.into_iter().enumerate()
-                                    {
-                                        for (column_index, character) in
-                                            slice.chars().enumerate()
-                                        {
+                                    for (row_index, slice) in new_slice.into_iter().enumerate() {
+                                        for (column_index, character) in slice.chars().enumerate() {
                                             nested_cells.insert(
-                                                UVec2::new(
-                                                    column_index as u32,
-                                                    row_index as u32,
-                                                )
-                                                .into(),
+                                                UVec2::new(column_index as u32, row_index as u32)
+                                                    .into(),
                                                 Cell { character },
                                             );
                                         }
@@ -1129,10 +1081,8 @@ impl TryInto<Overmap> for CDDAMapDataIntermediate {
                                 },
                             }
 
-                            let map_coordinates = UVec2::new(
-                                map_column_index as u32,
-                                map_row_index as u32,
-                            );
+                            let map_coordinates =
+                                UVec2::new(map_column_index as u32, map_row_index as u32);
                             let mut map_data = MapGen::default();
 
                             let properties = self.get_properties();
@@ -1142,25 +1092,16 @@ impl TryInto<Overmap> for CDDAMapDataIntermediate {
                             map_data.cells = nested_cells;
                             map_data.properties = properties;
                             map_data.place = place;
-                            map_data.parameters =
-                                self.object.common.parameters.clone();
-                            map_data.palettes =
-                                self.object.common.palettes.clone();
+                            map_data.parameters = self.object.common.parameters.clone();
+                            map_data.palettes = self.object.common.palettes.clone();
                             map_data.fill = self.object.fill_ter.clone();
-                            map_data.map_size = self
-                                .object
-                                .mapgen_size
-                                .unwrap_or(MAX_MAP_DATA_SIZE);
+                            map_data.map_size =
+                                self.object.mapgen_size.unwrap_or(MAX_MAP_DATA_SIZE);
                             map_data.flags = self.object.common.flags.clone();
-                            map_data.predecessor =
-                                self.object.common.predecessor_mapgen.clone();
+                            map_data.predecessor = self.object.common.predecessor_mapgen.clone();
 
                             map_data_collection.maps.insert(
-                                UVec2::new(
-                                    map_column_index as u32,
-                                    map_row_index as u32,
-                                )
-                                .into(),
+                                UVec2::new(map_column_index as u32, map_row_index as u32).into(),
                                 map_data,
                             );
                         }
@@ -1180,23 +1121,16 @@ impl TryInto<Overmap> for CDDAMapDataIntermediate {
         let mut cells: IndexMap<UVec2, Cell> = IndexMap::new();
 
         for row in 0..self.object.mapgen_size.unwrap_or(MAX_MAP_DATA_SIZE).y {
-            for column in
-                0..self.object.mapgen_size.unwrap_or(MAX_MAP_DATA_SIZE).x
-            {
+            for column in 0..self.object.mapgen_size.unwrap_or(MAX_MAP_DATA_SIZE).x {
                 let char = match self.object.rows.as_ref() {
                     None => ' ',
                     Some(s) => match s.get(row as usize) {
                         None => ' ',
-                        Some(row) => {
-                            row.chars().nth(column as usize).unwrap_or(' ')
-                        },
+                        Some(row) => row.chars().nth(column as usize).unwrap_or(' '),
                     },
                 };
 
-                cells.insert(
-                    UVec2::new(column, row).into(),
-                    Cell { character: char },
-                );
+                cells.insert(UVec2::new(column, row).into(), Cell { character: char });
             }
         }
 
@@ -1210,8 +1144,7 @@ impl TryInto<Overmap> for CDDAMapDataIntermediate {
                     map_data.id = CDDAIdentifier(s);
                 },
                 OmTerrain::Duplicate(mut d) => {
-                    map_data.id =
-                        CDDAIdentifier(d.pop().ok_or(MissingOmTerrain)?);
+                    map_data.id = CDDAIdentifier(d.pop().ok_or(MissingOmTerrain)?);
                 },
                 // This shouldn't be possible
                 OmTerrain::Nested(_) => unreachable!(),
@@ -1226,8 +1159,7 @@ impl TryInto<Overmap> for CDDAMapDataIntermediate {
         map_data.parameters = self.object.common.parameters.clone();
         map_data.palettes = self.object.common.palettes.clone();
         map_data.fill = self.object.fill_ter.clone();
-        map_data.map_size =
-            self.object.mapgen_size.unwrap_or(MAX_MAP_DATA_SIZE);
+        map_data.map_size = self.object.mapgen_size.unwrap_or(MAX_MAP_DATA_SIZE);
         map_data.flags = self.object.common.flags.clone();
         map_data.predecessor = self.object.common.predecessor_mapgen.clone();
 

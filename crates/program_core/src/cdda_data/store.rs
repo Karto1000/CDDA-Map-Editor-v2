@@ -12,9 +12,7 @@ use crate::cdda_data::terrain::CDDATerrain;
 use crate::cdda_data::vehicle_parts::CDDAVehiclePart;
 use crate::cdda_data::vehicles::CDDAVehicle;
 use crate::map::MapGen;
-use crate::map::overmap::{
-    CDDAOvermapLocation, CDDAOvermapSpecial, CDDAOvermapTerrain,
-};
+use crate::map::overmap::{CDDAOvermapLocation, CDDAOvermapSpecial, CDDAOvermapTerrain};
 use crate::palette::CDDAPalette;
 use cdda_lib::types::{CDDAIdentifier, DistributionInner};
 use cdda_lib::{DEFAULT_REGION_SETTING_ENTRY, NULL_FURNITURE, NULL_TERRAIN};
@@ -24,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 use thiserror::Error;
 
 #[derive(Default, Serialize, Clone)]
-pub struct CddaData {
+pub struct CDDAData {
     pub palettes: HashMap<CDDAIdentifier, CDDAPalette>,
     pub map_data: HashMap<CDDAIdentifier, MapGen>,
     pub region_settings: HashMap<CDDAIdentifier, CDDARegionSettings>,
@@ -41,7 +39,7 @@ pub struct CddaData {
 }
 
 /// Cheap, log-friendly Debug: the stores are huge, so only counts are printed.
-impl std::fmt::Debug for CddaData {
+impl std::fmt::Debug for CDDAData {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CddaData")
             .field("palettes", &self.palettes.len())
@@ -97,7 +95,7 @@ pub enum GetConnectsToError {
     NoConnectsTo(CDDAIdentifier),
 }
 
-impl CddaData {
+impl CDDAData {
     pub fn replace_possible_region_settings(
         &self,
         rng: &mut dyn Rng,
@@ -240,13 +238,11 @@ impl CddaData {
         // { "ravine_edge", &mapgen_ravine_edge },
 
         let mut forest = MapGen::default();
-        forest.fill =
-            Some(DistributionInner::Normal("t_region_groundcover".into()));
+        forest.fill = Some(DistributionInner::Normal("t_region_groundcover".into()));
         self.map_data.insert("forest".into(), forest);
 
         let mut river_curved_not = MapGen::default();
-        river_curved_not.fill =
-            Some(DistributionInner::Normal("t_water".into()));
+        river_curved_not.fill = Some(DistributionInner::Normal("t_water".into()));
         self.map_data
             .insert("river_curved_not".into(), river_curved_not);
 

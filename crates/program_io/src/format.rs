@@ -23,14 +23,14 @@ pub enum LoadError {
     JsonError(#[from] serde_json::Error),
 
     #[error(transparent)]
+    SimdJsonError(#[from] simd_json::Error),
+
+    #[error(transparent)]
     Other(#[from] anyhow::Error),
 }
 
 pub trait Save<T: Serialize + ?Sized> {
-    fn save(
-        &self,
-        data: &T,
-    ) -> impl Future<Output = Result<(), SaveError>> + Send;
+    fn save(&self, data: &T) -> impl Future<Output = Result<(), SaveError>> + Send;
 }
 
 pub trait Load<T> {

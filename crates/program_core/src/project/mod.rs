@@ -1,5 +1,5 @@
-use crate::map::{MAX_MAP_DATA_SIZE, MappedCDDAId};
 use crate::app_data::ZLevel;
+use crate::map::{MAX_MAP_DATA_SIZE, PlacedCDDAObject};
 use crate::{editor::MapEditor, viewer::MapViewer};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -58,22 +58,14 @@ impl Project {
         dir.join(format!("{name}.json"))
     }
 
-    pub fn map_at(
-        &self,
-        z: ZLevel,
-        chunk: glam::UVec2,
-    ) -> Option<&crate::map::MapGen> {
+    pub fn map_at(&self, z: ZLevel, chunk: glam::UVec2) -> Option<&crate::map::MapGen> {
         self.project_type
             .maps()
             .get(&z)
             .and_then(|overmap| overmap.maps.get(&chunk))
     }
 
-    pub fn map_at_mut(
-        &mut self,
-        z: ZLevel,
-        chunk: glam::UVec2,
-    ) -> Option<&mut crate::map::MapGen> {
+    pub fn map_at_mut(&mut self, z: ZLevel, chunk: glam::UVec2) -> Option<&mut crate::map::MapGen> {
         self.project_type
             .maps_mut()
             .get_mut(&z)
@@ -111,10 +103,10 @@ pub struct Tab {
 
 #[derive(Debug, Clone)]
 pub struct AdjacentTiles {
-    pub top: Option<MappedCDDAId>,
-    pub right: Option<MappedCDDAId>,
-    pub bottom: Option<MappedCDDAId>,
-    pub left: Option<MappedCDDAId>,
+    pub top: Option<PlacedCDDAObject>,
+    pub right: Option<PlacedCDDAObject>,
+    pub bottom: Option<PlacedCDDAObject>,
+    pub left: Option<PlacedCDDAObject>,
 }
 
 impl AdjacentTiles {

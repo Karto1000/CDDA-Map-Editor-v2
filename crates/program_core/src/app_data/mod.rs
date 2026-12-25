@@ -1,9 +1,9 @@
 pub mod keybinds;
 
+use crate::__tileset::legacy_tileset::Tilesheet;
 use crate::app_data::keybinds::{Keybind, KeybindAction};
-use crate::cdda_data::store::CddaData;
+use crate::cdda_data::store::CDDAData;
 use crate::project::{LoadedProjects, ProjectName};
-use crate::tileset::legacy_tileset::Tilesheet;
 use serde::{Deserialize, Serialize};
 use serde_with::DeserializeFromStr;
 use std::collections::{HashMap, HashSet};
@@ -15,7 +15,6 @@ use thiserror::Error;
 pub const DEFAULT_CDDA_DATA_JSON_PATH: &'static str = "data/json";
 pub const DEFAULT_Z_LEVEL: i32 = 0;
 pub type ZLevel = i32;
-
 
 /// Contains data that is saved to the `config.json` file in the Application Data folder
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -30,11 +29,7 @@ pub struct SavedData {
 }
 
 impl SavedData {
-    pub fn create_and_open_project(
-        &mut self,
-        project_name: String,
-        path: PathBuf,
-    ) {
+    pub fn create_and_open_project(&mut self, project_name: String, path: PathBuf) {
         self.opened_project = Some(project_name.clone());
         self.openable_projects
             .insert(project_name.clone(), path.clone());
@@ -46,9 +41,9 @@ impl SavedData {
 /// read from the `config.json` file
 #[derive(Default)]
 pub struct AppData {
-    pub fallback_tilesheet: Arc<Tilesheet>,
+    pub fallback_tilesheet: Tilesheet,
     pub loaded_tilesheet: Option<Tilesheet>,
-    pub cdda_data: Option<CddaData>,
+    pub cdda_data: Option<CDDAData>,
     pub loaded_projects: LoadedProjects,
 
     pub saved_data: SavedData,
@@ -62,7 +57,7 @@ pub struct ProgramConfig {
     pub selected_tileset: Option<String>,
     pub theme: Theme,
     pub keybinds: HashSet<Keybind>,
-    pub is_grid_visible: bool
+    pub is_grid_visible: bool,
 }
 
 #[derive(Debug, Serialize, Error)]
@@ -78,18 +73,14 @@ pub enum SelectedTilesetError {
 }
 
 impl ProgramConfig {
-    pub fn get_cdda_path(
-        &self,
-    ) -> Result<PathBuf, crate::app_data::CDDAPathError> {
+    pub fn get_cdda_path(&self) -> Result<PathBuf, crate::app_data::CDDAPathError> {
         self.cdda_path
             .as_ref()
             .ok_or(crate::app_data::CDDAPathError::NoCDDAPathSet)
             .map(Clone::clone)
     }
 
-    pub fn get_selected_tileset(
-        &self,
-    ) -> Result<String, crate::app_data::SelectedTilesetError> {
+    pub fn get_selected_tileset(&self) -> Result<String, crate::app_data::SelectedTilesetError> {
         self.selected_tileset
             .as_ref()
             .ok_or(crate::app_data::SelectedTilesetError::NoTilesetSelected)
@@ -126,17 +117,7 @@ impl Default for ProgramConfig {
     }
 }
 
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Serialize,
-    DeserializeFromStr,
-    EnumString,
-    Default,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, DeserializeFromStr, EnumString, Default)]
 #[strum(ascii_case_insensitive)]
 pub enum Theme {
     #[default]

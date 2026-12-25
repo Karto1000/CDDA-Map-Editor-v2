@@ -12,6 +12,7 @@ use egui::{ImageSource, Theme, Visuals, include_image};
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
 use program_core::asset_path;
 use std::sync::Arc;
+use program_core::app_data::AppData;
 
 pub const ICON: &'static [u8] = include_bytes!(asset_path!("/app_icon/256x256.png"));
 pub const UNIFONT_DATA: &'static [u8] = include_bytes!(asset_path!("fonts/unifont.ttf"));
@@ -42,10 +43,10 @@ pub mod colors {
     pub const TEXT_DIM: Color32 = Color32::from_rgb(0x67, 0x67, 0x67);
 }
 
-pub fn init(cc: &CreationContext) {
+pub fn init(cc: &CreationContext, app_data: &AppData) {
     init_theme(&cc.egui_ctx);
     init_i18n();
-    init_shader(cc);
+    init_shader(cc, app_data);
 }
 
 fn init_i18n() {

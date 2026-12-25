@@ -17,14 +17,13 @@ use crate::cdda_data::vehicles::CDDAVehicleIntermediate;
 use crate::map::MappingKind;
 use crate::map::map_data::CDDAMapDataIntermediate;
 use crate::map::overmap::{
-    CDDAOvermapLocationIntermediate, CDDAOvermapSpecialIntermediate,
-    CDDAOvermapTerrainIntermediate,
+    CDDAOvermapLocationIntermediate, CDDAOvermapSpecialIntermediate, CDDAOvermapTerrainIntermediate,
 };
 use crate::palette::CDDAPaletteIntermediate;
 use crate::util::GetRandom;
 use cdda_lib::types::{
-    CDDADistributionInner, CDDAIdentifier, DistributionInner, IdOrAbstract,
-    MapGenValue, MeabyVec, MeabyWeighted, ParameterIdentifier,
+    CDDADistributionInner, CDDAIdentifier, DistributionInner, IdOrAbstract, MapGenValue, MeabyVec,
+    MeabyWeighted, ParameterIdentifier,
 };
 use cdda_lib::{FURNITURE_PREFIX, REGION_SETTING_PREFIX, TERRAIN_PREFIX};
 use derive_more::Display;
@@ -66,9 +65,7 @@ pub enum GetRandomError {
     GetIdentifierError(usize),
 }
 
-pub fn extract_comments<'de, D>(
-    deserializer: D,
-) -> Result<Vec<String>, D::Error>
+pub fn extract_comments<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
 where
     D: Deserializer<'de>,
 {
@@ -102,11 +99,7 @@ pub fn replace_region_setting(
                 .expect("Furniture Region identifier to exist")
                 .get_random(rng);
 
-            return replace_region_setting(
-                rng,
-                random_region_furniture_setting,
-                region_setting,
-            );
+            return replace_region_setting(rng, random_region_furniture_setting, region_setting);
         } else if id.0.starts_with(TERRAIN_PREFIX) {
             let random_region_terrain_setting = region_setting
                 .region_terrain_and_furniture
@@ -115,11 +108,7 @@ pub fn replace_region_setting(
                 .expect("Terrain Region identifier to exist")
                 .get_random(rng);
 
-            return replace_region_setting(
-                rng,
-                random_region_terrain_setting,
-                region_setting,
-            );
+            return replace_region_setting(rng, random_region_terrain_setting, region_setting);
         }
     }
 
@@ -135,12 +124,10 @@ impl GetIdentifier for DistributionInner {
         calculated_parameters: &IndexMap<ParameterIdentifier, CDDAIdentifier>,
     ) -> Result<CDDAIdentifier, Infallible> {
         match self {
-            DistributionInner::Param { param, fallback } => {
-                Ok(calculated_parameters
-                    .get(param)
-                    .map(|p| p.clone())
-                    .unwrap_or(fallback.clone()))
-            },
+            DistributionInner::Param { param, fallback } => Ok(calculated_parameters
+                .get(param)
+                .map(|p| p.clone())
+                .unwrap_or(fallback.clone())),
             DistributionInner::Normal(n) => Ok(n.clone()),
             _ => todo!(),
         }
@@ -177,11 +164,9 @@ impl GetIdentifier for CDDADistributionInner {
                     .get(param)
                     .map(|p| Ok(p.clone()))
                     .unwrap_or_else(|| {
-                        fallback.clone().ok_or(
-                            GetIdentifierError::MissingFallback(
-                                param.0.clone(),
-                            ),
-                        )
+                        fallback
+                            .clone()
+                            .ok_or(GetIdentifierError::MissingFallback(param.0.clone()))
                     })?;
 
                 Ok(calculated)
@@ -221,9 +206,9 @@ impl GetIdentifier for MapGenValue {
                 .get(param)
                 .map(|p| Ok(p.clone()))
                 .unwrap_or_else(|| {
-                    fallback.clone().ok_or(GetIdentifierError::MissingFallback(
-                        param.0.clone(),
-                    ))
+                    fallback
+                        .clone()
+                        .ok_or(GetIdentifierError::MissingFallback(param.0.clone()))
                 }),
             MapGenValue::Switch { switch, cases } => {
                 let id = calculated_parameters
@@ -269,17 +254,7 @@ impl<T: Clone + GetIdentifier> GetIdentifier for MeabyVec<MeabyWeighted<T>> {
 }
 
 #[derive(
-    Debug,
-    Clone,
-    Hash,
-    Eq,
-    Ord,
-    PartialOrd,
-    PartialEq,
-    EnumIter,
-    Deserialize,
-    Serialize,
-    Copy,
+    Debug, Clone, Hash, Eq, Ord, PartialOrd, PartialEq, EnumIter, Deserialize, Serialize, Copy,
 )]
 pub enum TileLayer {
     Terrain = 0,

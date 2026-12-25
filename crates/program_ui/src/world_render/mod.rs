@@ -16,6 +16,7 @@ use egui_wgpu::{CallbackResources, CallbackTrait, ScreenDescriptor, wgpu};
 use glam::{Vec2, Vec3, Vec4};
 use program_core::asset_path;
 use std::ops::IndexMut;
+use program_core::app_data::AppData;
 
 #[repr(C)]
 #[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
@@ -67,9 +68,14 @@ struct ShaderResources {
     uniform_buffer: Buffer,
 }
 
-pub(crate) fn init_shader(cc: &CreationContext) -> Option<()> {
+pub(crate) fn init_textures(cc: &CreationContext, app_data: &AppData) {
+}
+
+pub(crate) fn init_shader(cc: &CreationContext, app_data: &AppData) -> Option<()> {
     let wgpu_render_state = cc.wgpu_render_state.as_ref()?;
     let device = &wgpu_render_state.device;
+
+    init_textures(cc, app_data);
 
     let grid_shader = device.create_shader_module(ShaderModuleDescriptor {
         label: Some("grid shader"),

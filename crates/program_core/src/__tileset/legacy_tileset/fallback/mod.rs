@@ -1,7 +1,7 @@
+use crate::__tileset::data::FALLBACK_TILE_MAPPING;
+use crate::__tileset::legacy_tileset::data::{FallbackSpritesheet, TileInfo};
+use crate::__tileset::legacy_tileset::{FallbackSpriteIndex, Tilesheet};
 use crate::asset_path;
-use crate::tileset::data::FALLBACK_TILE_MAPPING;
-use crate::tileset::legacy_tileset::data::{FallbackSpritesheet, TileInfo};
-use crate::tileset::legacy_tileset::{FallbackSpriteIndex, Tilesheet};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 

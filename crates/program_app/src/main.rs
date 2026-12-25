@@ -1,41 +1,23 @@
 #![warn(clippy::all, rust_2018_idioms)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use async_once::AsyncOnce;
+#[cfg(test)]
+mod tests;
+
 use eframe::Frame;
 use egui::{Context, Ui};
 use lazy_static::lazy_static;
 use log::{info, warn};
+use program_core::__tileset::legacy_tileset::fallback::get_fallback_tilesheet;
 use program_core::app_data::AppData;
-use program_core::cdda_data::store::CddaData;
 use program_core::project::ProjectType;
-use program_core::tileset::legacy_tileset::fallback::get_fallback_tilesheet;
 use program_io::cdda_json::{get_saved_editor_data, load_cdda_json_data};
 use program_io::project_file::load_projects;
 use program_ui::top_level_logic::logic_delegate;
 use program_ui::top_level_ui::ui_delegate;
 use program_ui::{PROGRAM_NAME, get_native_options};
 use serde::Serialize;
-use std::sync::Arc;
 use thiserror::Error;
-
-lazy_static! {
-    static ref TEST_CDDA_DATA: AsyncOnce<CddaData> = AsyncOnce::new(async {
-        dotenv::dotenv().unwrap();
-        env_logger::init();
-
-        info!("Loading CDDA data");
-
-        let cdda_path = std::env::var("CDDA_INSTALL_PATH").expect("CDDA_INSTALL_PATH not set");
-        let cdda_json_path = std::env::var("CDDA_JSON_PATH").unwrap_or("data\\json\\".to_string());
-
-        let json_data = load_cdda_json_data(cdda_path, cdda_json_path).unwrap();
-
-        info!("Successfully Loaded CDDA data");
-
-        json_data
-    });
-}
 
 #[derive(Debug, Error)]
 pub enum InvalidProjectType {
@@ -156,7 +138,7 @@ fn app_ready(app_data: &mut AppData) -> Result<(), ()> {
     }
 
     info!("Loading tilesheet");
-    let tilesheet = program_io::tileset::legacy::load_tilesheet(&app_data.saved_data)
+    let tilesheet = program_io::__tileset::legacy::load_tilesheet(&app_data.saved_data)
         .ok()
         .flatten();
 
@@ -198,18 +180,20 @@ fn main() -> Result<eframe::Result, anyhow::Error> {
         PROGRAM_NAME,
         get_native_options(),
         Box::new(move |cc| {
-            program_ui::init(cc);
-            egui_extras::install_image_loaders(&cc.egui_ctx);
-
-            Ok(Box::new(EditorApp {
+            let editor_app = EditorApp {
                 app_data: AppData {
-                    fallback_tilesheet: Arc::new(fallback_tilesheet),
                     loaded_tilesheet: None,
                     cdda_data: None,
+                    fallback_tilesheet,
                     loaded_projects,
                     saved_data,
                 },
-            }))
+            };
+
+            program_ui::init(cc, &editor_app.app_data);
+            egui_extras::install_image_loaders(&cc.egui_ctx);
+
+            Ok(Box::new(editor_app))
         }),
     ))
 }

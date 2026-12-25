@@ -132,6 +132,10 @@ fn cdda_entry_impl(tokens: TokenStream) -> TokenStream {
         impl cdda_lib::types::ImportCDDAObject for #intermediate_struct_name {
             #impl_merge
 
+            fn id(&self) -> &cdda_lib::types::MeabyVec<CDDAIdentifier> {
+                &self.id
+            }
+
             fn copy_from(&self) -> Option<&cdda_lib::types::CDDAIdentifier> {
                 self.copy_from.as_ref()
             }

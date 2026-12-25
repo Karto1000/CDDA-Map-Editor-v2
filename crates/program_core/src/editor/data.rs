@@ -11,9 +11,7 @@ impl<'de> Deserialize<'de> for ZLevels {
         let zlevels = <(i32, i32)>::deserialize(deserializer)?;
 
         if zlevels.0 < zlevels.1 {
-            return Err(Error::custom(
-                "ZLevel start must be less than ZLevel end",
-            ));
+            return Err(Error::custom("ZLevel start must be less than ZLevel end"));
         }
 
         Ok(ZLevels(zlevels))

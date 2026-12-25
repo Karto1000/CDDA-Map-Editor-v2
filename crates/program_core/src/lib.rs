@@ -1,10 +1,11 @@
 #![warn(clippy::all, rust_2018_idioms)]
 
+pub mod __tileset;
+pub mod app_data;
 pub mod cdda_data;
 pub mod editor;
 pub mod map;
 pub mod palette;
-pub mod app_data;
 pub mod project;
 pub mod properties;
 pub mod sprites;

@@ -1,5 +1,5 @@
-use crate::map::Overmap;
 use crate::app_data::ZLevel;
+use crate::map::Overmap;
 use glam::UVec2;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -30,9 +30,7 @@ impl<'de> Deserialize<'de> for MapSize {
 
 #[derive(Debug, Serialize, Error)]
 pub enum MapSizeError {
-    #[error(
-        "Invalid map size: {0}. Map sizes over 24 tiles must be a multiple of 24"
-    )]
+    #[error("Invalid map size: {0}. Map sizes over 24 tiles must be a multiple of 24")]
     InvalidMultiple(u32),
 }
 

@@ -35,3 +35,6 @@ src-tauri/target
 # Added by cargo
 
 /target
+
+test_data/tilesets/*
+temp/*

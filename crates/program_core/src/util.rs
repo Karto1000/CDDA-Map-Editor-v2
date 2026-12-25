@@ -1,6 +1,6 @@
+use crate::app_data::ZLevel;
 use crate::map::MAX_MAP_DATA_SIZE;
 use crate::map::Overmap;
-use crate::app_data::ZLevel;
 use cdda_lib::types::Weighted;
 use glam::UVec2;
 use indexmap::IndexMap;
@@ -47,6 +47,13 @@ pub fn bresenham_line(x0: i32, y0: i32, x1: i32, y1: i32) -> Vec<(i32, i32)> {
 macro_rules! asset_path {
     ($path: literal) => {
         concat!(env!("WORKSPACE_ROOT"), "assets/", $path)
+    };
+}
+
+#[macro_export]
+macro_rules! test_data_path {
+    ($path: literal) => {
+        concat!(env!("WORKSPACE_ROOT"), "test_data/", $path)
     };
 }
 

@@ -1,17 +1,16 @@
-﻿use crate::format::{Load, LoadError};
+use crate::format::{Load, LoadError};
 use cdda_lib::types::CDDAIdentifier;
 use glam::UVec2;
 use log::warn;
+use program_core::app_data::ZLevel;
 use program_core::map::map_data::{
-    CDDAMapDataIntermediate, IdCollection, IntoMapDataCollectionError,
-    OmTerrain,
+    CDDAMapDataIntermediate, IdCollection, IntoMapDataCollectionError, OmTerrain,
 };
 use program_core::map::overmap::{
     CDDAOvermapSpecial, CDDAOvermapSpecialIntermediate, OvermapSpecialOvermap,
     OvermapSpecialSubType,
 };
 use program_core::map::{MapDataRotation, MapGen, Overmap};
-use program_core::app_data::ZLevel;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::error::Error;
@@ -40,11 +39,8 @@ pub struct MapDataImporter {
 }
 
 impl Load<HashMap<CDDAIdentifier, MapGen>> for MapDataImporter {
-    fn load(
-        &mut self,
-    ) -> Result<HashMap<CDDAIdentifier, MapGen>, LoadError> {
-        let mut found_map_datas: HashMap<CDDAIdentifier, MapGen> =
-            HashMap::new();
+    fn load(&mut self) -> Result<HashMap<CDDAIdentifier, MapGen>, LoadError> {
+        let mut found_map_datas: HashMap<CDDAIdentifier, MapGen> = HashMap::new();
 
         for path in self.paths.iter() {
             let mut file = File::open(path)?;
@@ -52,14 +48,12 @@ impl Load<HashMap<CDDAIdentifier, MapGen>> for MapDataImporter {
             let mut buf = Vec::new();
             file.read_to_end(&mut buf)?;
 
-            let importing_map_datas: Vec<CDDAMapDataIntermediate> =
-                serde_json::from_slice::<Vec<Value>>(buf.as_slice())?
-                    .into_iter()
-                    .filter_map(|v: Value| {
-                        serde_json::from_value::<CDDAMapDataIntermediate>(v)
-                            .ok()
-                    })
-                    .collect();
+            let importing_map_datas: Vec<CDDAMapDataIntermediate> = serde_json::from_slice::<
+                Vec<Value>,
+            >(buf.as_slice())?
+            .into_iter()
+            .filter_map(|v: Value| serde_json::from_value::<CDDAMapDataIntermediate>(v).ok())
+            .collect();
 
             for mdi in importing_map_datas {
                 if let Some(om_terrain) = mdi.om_terrain.clone() {
@@ -67,16 +61,11 @@ impl Load<HashMap<CDDAIdentifier, MapGen>> for MapDataImporter {
                         match &om_terrain {
                             OmTerrain::Single(s) => {
                                 if om_id_to_find == &CDDAIdentifier(s.clone()) {
-                                    match <CDDAMapDataIntermediate as TryInto<
-                                        Overmap,
-                                    >>::try_into(
-                                        mdi
+                                    match <CDDAMapDataIntermediate as TryInto<Overmap>>::try_into(
+                                        mdi,
                                     ) {
                                         Ok(mut map_data) => {
-                                            match map_data
-                                                .maps
-                                                .remove(&UVec2::ZERO.into())
-                                            {
+                                            match map_data.maps.remove(&UVec2::ZERO.into()) {
                                                 None => {
                                                     warn!(
                                                         "Missing map data at 0,0 for duplicate terrain {}",
@@ -85,10 +74,8 @@ impl Load<HashMap<CDDAIdentifier, MapGen>> for MapDataImporter {
                                                     break;
                                                 },
                                                 Some(v) => {
-                                                    found_map_datas.insert(
-                                                        om_id_to_find.clone(),
-                                                        v,
-                                                    );
+                                                    found_map_datas
+                                                        .insert(om_id_to_find.clone(), v);
                                                 },
                                             }
                                         },
@@ -103,23 +90,15 @@ impl Load<HashMap<CDDAIdentifier, MapGen>> for MapDataImporter {
                             OmTerrain::Duplicate(duplicate) => {
                                 let any_matches = duplicate
                                     .iter()
-                                    .find(|d| {
-                                        &CDDAIdentifier((*d).clone())
-                                            == om_id_to_find
-                                    })
+                                    .find(|d| &CDDAIdentifier((*d).clone()) == om_id_to_find)
                                     .is_some();
 
                                 if any_matches {
-                                    match <CDDAMapDataIntermediate as TryInto<
-                                        Overmap,
-                                    >>::try_into(
-                                        mdi
+                                    match <CDDAMapDataIntermediate as TryInto<Overmap>>::try_into(
+                                        mdi,
                                     ) {
                                         Ok(mut map_data) => {
-                                            match map_data
-                                                .maps
-                                                .remove(&UVec2::ZERO.into())
-                                            {
+                                            match map_data.maps.remove(&UVec2::ZERO.into()) {
                                                 None => {
                                                     warn!(
                                                         "Missing map data at 0,0 for duplicate terrain {}",
@@ -128,10 +107,8 @@ impl Load<HashMap<CDDAIdentifier, MapGen>> for MapDataImporter {
                                                     break;
                                                 },
                                                 Some(v) => {
-                                                    found_map_datas.insert(
-                                                        om_id_to_find.clone(),
-                                                        v,
-                                                    );
+                                                    found_map_datas
+                                                        .insert(om_id_to_find.clone(), v);
                                                 },
                                             }
                                         },
@@ -146,23 +123,16 @@ impl Load<HashMap<CDDAIdentifier, MapGen>> for MapDataImporter {
                                 let any_matches = n
                                     .iter()
                                     .flatten()
-                                    .find(|s| {
-                                        &CDDAIdentifier((*s).clone())
-                                            == om_id_to_find
-                                    })
+                                    .find(|s| &CDDAIdentifier((*s).clone()) == om_id_to_find)
                                     .is_some();
 
                                 if any_matches {
-                                    match <CDDAMapDataIntermediate as TryInto<
-                                        Overmap,
-                                    >>::try_into(
-                                        mdi
+                                    match <CDDAMapDataIntermediate as TryInto<Overmap>>::try_into(
+                                        mdi,
                                     ) {
                                         Ok(map_data) => {
                                             for (k, v) in map_data.maps {
-                                                let id_list = match n
-                                                    .get(k.y as usize)
-                                                {
+                                                let id_list = match n.get(k.y as usize) {
                                                     None => {
                                                         warn!(
                                                             "Missing nested terrain identifier list for map data {}",
@@ -173,8 +143,7 @@ impl Load<HashMap<CDDAIdentifier, MapGen>> for MapDataImporter {
                                                     Some(id_list) => id_list,
                                                 };
 
-                                                match id_list.get(k.x as usize)
-                                                {
+                                                match id_list.get(k.x as usize) {
                                                     None => {
                                                         warn!(
                                                             "Missing nested terrain identifier list for map data {}",
@@ -183,12 +152,8 @@ impl Load<HashMap<CDDAIdentifier, MapGen>> for MapDataImporter {
                                                         break;
                                                     },
                                                     Some(id) => {
-                                                        found_map_datas.insert(
-                                                            CDDAIdentifier(
-                                                                id.clone(),
-                                                            ),
-                                                            v,
-                                                        );
+                                                        found_map_datas
+                                                            .insert(CDDAIdentifier(id.clone()), v);
                                                     },
                                                 }
                                             }
@@ -238,16 +203,15 @@ impl Load<Overmap> for SingleMapDataImporter {
             let mut buf = Vec::new();
             file.read_to_end(&mut buf)?;
 
-            let importing_map_data_ids: Vec<(IdCollection, Value)> =
-                serde_json::from_slice::<Vec<Value>>(buf.as_slice())?
-                    .into_iter()
-                    .filter_map(|v: Value| {
-                        let id_collection =
-                            serde_json::from_value::<IdCollection>(v.clone())
-                                .ok()?;
-                        Some((id_collection, v))
-                    })
-                    .collect();
+            let importing_map_data_ids: Vec<(IdCollection, Value)> = serde_json::from_slice::<
+                Vec<Value>,
+            >(buf.as_slice())?
+            .into_iter()
+            .filter_map(|v: Value| {
+                let id_collection = serde_json::from_value::<IdCollection>(v.clone()).ok()?;
+                Some((id_collection, v))
+            })
+            .collect();
 
             for (id_collection, v) in importing_map_data_ids {
                 let mdi: Result<CDDAMapDataIntermediate, serde_json::Error> =
@@ -256,16 +220,12 @@ impl Load<Overmap> for SingleMapDataImporter {
                 if let Some(update_terrain) = &id_collection.update_mapgen_id {
                     if self.om_terrain == *update_terrain {
                         return match mdi {
-                            Ok(mdi) => Ok(mdi
-                                .try_into()
-                                .map_err(Into::<anyhow::Error>::into)?),
-                            Err(e) => {
-                                Err(SingleMapDataImporterError::InvalidMapData(
-                                    self.om_terrain.clone(),
-                                    e,
-                                )
-                                .into())
-                            },
+                            Ok(mdi) => Ok(mdi.try_into().map_err(Into::<anyhow::Error>::into)?),
+                            Err(e) => Err(SingleMapDataImporterError::InvalidMapData(
+                                self.om_terrain.clone(),
+                                e,
+                            )
+                            .into()),
                         };
                     }
                 }
@@ -273,16 +233,12 @@ impl Load<Overmap> for SingleMapDataImporter {
                 if let Some(nested_terrain) = &id_collection.nested_mapgen_id {
                     if self.om_terrain == *nested_terrain {
                         return match mdi {
-                            Ok(mdi) => Ok(mdi
-                                .try_into()
-                                .map_err(Into::<anyhow::Error>::into)?),
-                            Err(e) => {
-                                Err(SingleMapDataImporterError::InvalidMapData(
-                                    self.om_terrain.clone(),
-                                    e,
-                                )
-                                .into())
-                            },
+                            Ok(mdi) => Ok(mdi.try_into().map_err(Into::<anyhow::Error>::into)?),
+                            Err(e) => Err(SingleMapDataImporterError::InvalidMapData(
+                                self.om_terrain.clone(),
+                                e,
+                            )
+                            .into()),
                         };
                     }
                 }
@@ -292,38 +248,50 @@ impl Load<Overmap> for SingleMapDataImporter {
                         OmTerrain::Single(s) => {
                             if self.om_terrain == CDDAIdentifier((*s).clone()) {
                                 return match mdi {
-                                    Ok(mdi) => Ok(mdi.try_into().map_err(Into::<anyhow::Error>::into)?),
-                                    Err(e) => Err(SingleMapDataImporterError::InvalidMapData(self.om_terrain.clone(), e).into())
+                                    Ok(mdi) => {
+                                        Ok(mdi.try_into().map_err(Into::<anyhow::Error>::into)?)
+                                    },
+                                    Err(e) => Err(SingleMapDataImporterError::InvalidMapData(
+                                        self.om_terrain.clone(),
+                                        e,
+                                    )
+                                    .into()),
                                 };
                             }
                         },
                         OmTerrain::Duplicate(duplicate) => {
                             if duplicate
                                 .iter()
-                                .find(|d| {
-                                    CDDAIdentifier((*d).clone())
-                                        == self.om_terrain
-                                })
+                                .find(|d| CDDAIdentifier((*d).clone()) == self.om_terrain)
                                 .is_some()
                             {
                                 return match mdi {
-                                    Ok(mdi) => Ok(mdi.try_into().map_err(Into::<anyhow::Error>::into)?),
-                                    Err(e) => Err(SingleMapDataImporterError::InvalidMapData(self.om_terrain.clone(), e).into())
+                                    Ok(mdi) => {
+                                        Ok(mdi.try_into().map_err(Into::<anyhow::Error>::into)?)
+                                    },
+                                    Err(e) => Err(SingleMapDataImporterError::InvalidMapData(
+                                        self.om_terrain.clone(),
+                                        e,
+                                    )
+                                    .into()),
                                 };
                             }
                         },
                         OmTerrain::Nested(n) => {
                             if n.iter()
                                 .flatten()
-                                .find(|s| {
-                                    CDDAIdentifier((*s).clone())
-                                        == self.om_terrain
-                                })
+                                .find(|s| CDDAIdentifier((*s).clone()) == self.om_terrain)
                                 .is_some()
                             {
                                 return match mdi {
-                                    Ok(mdi) => Ok(mdi.try_into().map_err(Into::<anyhow::Error>::into)?),
-                                    Err(e) => Err(SingleMapDataImporterError::InvalidMapData(self.om_terrain.clone(), e).into())
+                                    Ok(mdi) => {
+                                        Ok(mdi.try_into().map_err(Into::<anyhow::Error>::into)?)
+                                    },
+                                    Err(e) => Err(SingleMapDataImporterError::InvalidMapData(
+                                        self.om_terrain.clone(),
+                                        e,
+                                    )
+                                    .into()),
                                 };
                             }
                         },
@@ -397,32 +365,33 @@ impl Load<HashMap<ZLevel, Overmap>> for OvermapSpecialImporter {
             let mut buf = Vec::new();
             file.read_to_end(&mut buf)?;
 
-            let overmap_special: CDDAOvermapSpecialIntermediate =
-                serde_json::from_slice::<Vec<Value>>(buf.as_slice())?
-                    .into_iter()
-                    .filter_map(|v: Value| {
-                        serde_json::from_value::<CDDAOvermapSpecialIntermediate>(v)
-                            .ok()
-                    })
-                    .find_map(|t| t.id.clone().into_vec().into_iter().find_map(|ident| {
-                        if ident == self.om_special_id {
-                            return Some(t.clone());
-                        }
+            let overmap_special: CDDAOvermapSpecialIntermediate = serde_json::from_slice::<
+                Vec<Value>,
+            >(buf.as_slice())?
+            .into_iter()
+            .filter_map(|v: Value| serde_json::from_value::<CDDAOvermapSpecialIntermediate>(v).ok())
+            .find_map(|t| {
+                t.id.clone().into_vec().into_iter().find_map(|ident| {
+                    if ident == self.om_special_id {
+                        return Some(t.clone());
+                    }
 
-                        None
-                    }))
-                    .ok_or(LoadError::Other(OvermapSpecialImporterError::NoOvermapSpecialFound(self.om_special_id.0.clone()).into()))?;
+                    None
+                })
+            })
+            .ok_or(LoadError::Other(
+                OvermapSpecialImporterError::NoOvermapSpecialFound(self.om_special_id.0.clone())
+                    .into(),
+            ))?;
 
             let overmap_special: CDDAOvermapSpecial = overmap_special.into();
 
-            let om_specials: Vec<OvermapSpecialOvermap> =
-                match overmap_special.ty {
-                    OvermapSpecialSubType::Fixed { overmaps, .. } => overmaps,
-                    OvermapSpecialSubType::Mutable { .. } => return Err(
-                        OvermapSpecialImporterError::MutableOvermapNotSupported
-                            .into(),
-                    ),
-                };
+            let om_specials: Vec<OvermapSpecialOvermap> = match overmap_special.ty {
+                OvermapSpecialSubType::Fixed { overmaps, .. } => overmaps,
+                OvermapSpecialSubType::Mutable { .. } => {
+                    return Err(OvermapSpecialImporterError::MutableOvermapNotSupported.into());
+                },
+            };
 
             let mut importer = MapDataImporter {
                 paths: self.mapgen_entry_paths.clone(),
@@ -441,10 +410,9 @@ impl Load<HashMap<ZLevel, Overmap>> for OvermapSpecialImporter {
             let data = importer.load()?;
 
             for om_special in om_specials {
-                let (final_id, rotation) =
-                    remove_orientation_suffix_and_get_rotation(
-                        om_special.overmap.unwrap_or("null".into()),
-                    );
+                let (final_id, rotation) = remove_orientation_suffix_and_get_rotation(
+                    om_special.overmap.unwrap_or("null".into()),
+                );
 
                 let mut map_data = match data.get(&final_id) {
                     None => continue,
@@ -454,8 +422,7 @@ impl Load<HashMap<ZLevel, Overmap>> for OvermapSpecialImporter {
 
                 match aggregated_map_data.get_mut(&om_special.point.z) {
                     None => {
-                        aggregated_map_data
-                            .insert(om_special.point.z, Overmap::default());
+                        aggregated_map_data.insert(om_special.point.z, Overmap::default());
 
                         let map_data_collection = aggregated_map_data
                             .get_mut(&om_special.point.z)
@@ -463,21 +430,13 @@ impl Load<HashMap<ZLevel, Overmap>> for OvermapSpecialImporter {
                             .unwrap();
 
                         map_data_collection.maps.insert(
-                            UVec2::new(
-                                om_special.point.x as u32,
-                                om_special.point.y as u32,
-                            )
-                            .into(),
+                            UVec2::new(om_special.point.x as u32, om_special.point.y as u32).into(),
                             map_data,
                         );
                     },
                     Some(s) => {
                         s.maps.insert(
-                            UVec2::new(
-                                om_special.point.x as u32,
-                                om_special.point.y as u32,
-                            )
-                            .into(),
+                            UVec2::new(om_special.point.x as u32, om_special.point.y as u32).into(),
                             map_data,
                         );
                     },

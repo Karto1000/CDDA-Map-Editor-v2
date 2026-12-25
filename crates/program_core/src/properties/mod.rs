@@ -1,8 +1,8 @@
 use crate::map::map_data::{
-    MapGenComputer, MapGenField, MapGenGaspump, MapGenMonsters, MapGenSign,
-    MapGenTrap, PlaceInnerComputers, PlaceInnerFields, PlaceInnerFurniture,
-    PlaceInnerGaspumps, PlaceInnerMonster, PlaceInnerMonsters, PlaceInnerSigns,
-    PlaceInnerTerrain, PlaceInnerToilets, PlaceInnerTraps, PlaceInnerVehicles,
+    MapGenComputer, MapGenField, MapGenGaspump, MapGenMonsters, MapGenSign, MapGenTrap,
+    PlaceInnerComputers, PlaceInnerFields, PlaceInnerFurniture, PlaceInnerGaspumps,
+    PlaceInnerMonster, PlaceInnerMonsters, PlaceInnerSigns, PlaceInnerTerrain, PlaceInnerToilets,
+    PlaceInnerTraps, PlaceInnerVehicles,
 };
 use crate::map::map_data::{MapGenCorpse, MapGenVehicle, PlaceInnerCorpses};
 use crate::map::{MapGenNested, MappingKind, Property};
@@ -170,10 +170,7 @@ impl From<PlaceInnerCorpses> for CorpsesProperty {
     }
 }
 
-pub fn value_to_property(
-    kind: MappingKind,
-    value: Value,
-) -> serde_json::Result<Arc<dyn Property>> {
+pub fn value_to_property(kind: MappingKind, value: Value) -> serde_json::Result<Arc<dyn Property>> {
     match kind {
         MappingKind::Terrain => {
             let mapgen_value = serde_json::from_value::<MapGenValue>(value)?;
@@ -184,54 +181,44 @@ pub fn value_to_property(
             Ok(Arc::new(FurnitureProperty { mapgen_value }))
         },
         MappingKind::Trap => {
-            let trap =
-                serde_json::from_value::<Vec<Weighted<MapGenValue>>>(value)?;
+            let trap = serde_json::from_value::<Vec<Weighted<MapGenValue>>>(value)?;
             Ok(Arc::new(TrapsProperty { trap }))
         },
         MappingKind::Computer => {
-            let computer =
-                serde_json::from_value::<Vec<Weighted<MapGenComputer>>>(value)?;
+            let computer = serde_json::from_value::<Vec<Weighted<MapGenComputer>>>(value)?;
             Ok(Arc::new(ComputersProperty { computer }))
         },
         MappingKind::Sign => {
-            let signs =
-                serde_json::from_value::<Vec<Weighted<MapGenSign>>>(value)?;
+            let signs = serde_json::from_value::<Vec<Weighted<MapGenSign>>>(value)?;
             Ok(Arc::new(SignsProperty { signs }))
         },
         MappingKind::Toilet => Ok(Arc::new(ToiletsProperty)),
         MappingKind::Gaspump => {
-            let gaspumps =
-                serde_json::from_value::<Vec<Weighted<MapGenGaspump>>>(value)?;
+            let gaspumps = serde_json::from_value::<Vec<Weighted<MapGenGaspump>>>(value)?;
             Ok(Arc::new(GaspumpsProperty { gaspumps }))
         },
         MappingKind::Monsters => {
-            let monster =
-                serde_json::from_value::<Vec<Weighted<MapGenMonsters>>>(value)?;
+            let monster = serde_json::from_value::<Vec<Weighted<MapGenMonsters>>>(value)?;
             Ok(Arc::new(MonstersProperty { monster }))
         },
         MappingKind::Monster => {
-            let monster =
-                serde_json::from_value::<Vec<Weighted<MapGenMonsters>>>(value)?;
+            let monster = serde_json::from_value::<Vec<Weighted<MapGenMonsters>>>(value)?;
             Ok(Arc::new(MonstersProperty { monster }))
         },
         MappingKind::Field => {
-            let field =
-                serde_json::from_value::<Vec<Weighted<MapGenField>>>(value)?;
+            let field = serde_json::from_value::<Vec<Weighted<MapGenField>>>(value)?;
             Ok(Arc::new(FieldsProperty { field }))
         },
         MappingKind::Nested => {
-            let nested =
-                serde_json::from_value::<Vec<Weighted<MapGenNested>>>(value)?;
+            let nested = serde_json::from_value::<Vec<Weighted<MapGenNested>>>(value)?;
             Ok(Arc::new(NestedProperty { nested }))
         },
         MappingKind::Vehicle => {
-            let vehicles =
-                serde_json::from_value::<Vec<Weighted<MapGenVehicle>>>(value)?;
+            let vehicles = serde_json::from_value::<Vec<Weighted<MapGenVehicle>>>(value)?;
             Ok(Arc::new(VehiclesProperty { vehicles }))
         },
         MappingKind::Corpse => {
-            let corpses =
-                serde_json::from_value::<Vec<Weighted<MapGenCorpse>>>(value)?;
+            let corpses = serde_json::from_value::<Vec<Weighted<MapGenCorpse>>>(value)?;
             Ok(Arc::new(CorpsesProperty { corpses }))
         },
     }

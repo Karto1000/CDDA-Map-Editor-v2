@@ -89,11 +89,7 @@ impl Load<Project> for ProjectLoader {
         let data = match fs::read_to_string(&self.path) {
             Ok(data) => data,
             Err(_) => {
-                return Err(anyhow!(
-                    "Cannot find project at path {}",
-                    self.path.display()
-                )
-                .into());
+                return Err(anyhow!("Cannot find project at path {}", self.path.display()).into());
             },
         };
 
@@ -120,9 +116,7 @@ pub fn load_projects(saved_data: &SavedData) -> HashMap<ProjectName, Project> {
     loaded
 }
 
-pub fn load_map_data_collection(
-    viewer: &MapViewer,
-) -> Result<HashMap<ZLevel, Overmap>, Error> {
+pub fn load_map_data_collection(viewer: &MapViewer) -> Result<HashMap<ZLevel, Overmap>, Error> {
     log::info!("Collecting map data for live viewer");
 
     let collection = match &viewer.data {
@@ -164,10 +158,7 @@ pub fn load_map_data_collection(
 // The "new live viewer" dialogs generate throwaway CDDA json files. Writing
 // files is an io concern, so these live here rather than in the viewer module.
 
-pub fn write_single_mapgen_file(
-    path: &PathBuf,
-    om_terrain: &str,
-) -> Result<(), Error> {
+pub fn write_single_mapgen_file(path: &PathBuf, om_terrain: &str) -> Result<(), Error> {
     let data = json!([
         {
             "type": "mapgen",

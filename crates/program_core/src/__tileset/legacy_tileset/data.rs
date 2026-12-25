@@ -1,6 +1,6 @@
-use crate::tileset::data::AdditionalTileType;
-use crate::tileset::legacy_tileset::{Rotates, SpriteIndex};
-use crate::tileset::{FgBgIds, SingleSprite, Sprite};
+use crate::__tileset::data::AdditionalTileType;
+use crate::__tileset::legacy_tileset::{Rotates, SpriteIndex};
+use crate::__tileset::{FgBgIds, SingleSprite, Sprite};
 use cdda_lib::types::{CDDAIdentifier, MeabyVec, MeabyWeighted, Weighted};
 use log::info;
 use serde::de::{Error, Visitor};
@@ -121,8 +121,7 @@ where
             type Value = __WeightedDeserializationFix<T>;
 
             fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter
-                    .write_str("expected { \"weight\": i32, \"sprite\": T }")
+                formatter.write_str("expected { \"weight\": i32, \"sprite\": T }")
             }
 
             // Handle the map format: { "weight": ..., "sprite": ... }
@@ -150,10 +149,8 @@ where
                     }
                 }
 
-                let data = data
-                    .ok_or_else(|| serde::de::Error::missing_field("sprite"))?;
-                let weight = weight
-                    .ok_or_else(|| serde::de::Error::missing_field("weight"))?;
+                let data = data.ok_or_else(|| serde::de::Error::missing_field("sprite"))?;
+                let weight = weight.ok_or_else(|| serde::de::Error::missing_field("weight"))?;
 
                 Ok(__WeightedDeserializationFix { data, weight })
             }
@@ -175,12 +172,8 @@ pub enum __MeabyWeightedDeserializationFix<T> {
 impl<T> Into<MeabyWeighted<T>> for __MeabyWeightedDeserializationFix<T> {
     fn into(self) -> MeabyWeighted<T> {
         match self {
-            __MeabyWeightedDeserializationFix::Weighted(w) => {
-                MeabyWeighted::Weighted(w.into())
-            },
-            __MeabyWeightedDeserializationFix::NotWeighted(nw) => {
-                MeabyWeighted::NotWeighted(nw)
-            },
+            __MeabyWeightedDeserializationFix::Weighted(w) => MeabyWeighted::Weighted(w.into()),
+            __MeabyWeightedDeserializationFix::NotWeighted(nw) => MeabyWeighted::NotWeighted(nw),
         }
     }
 }
@@ -244,10 +237,8 @@ pub fn get_multitile_sprite_from_additional_tiles(
         center: additional_tile_ids.remove(&AdditionalTileType::Center),
         corner: additional_tile_ids.remove(&AdditionalTileType::Corner),
         edge: additional_tile_ids.remove(&AdditionalTileType::Edge),
-        t_connection: additional_tile_ids
-            .remove(&AdditionalTileType::TConnection),
-        unconnected: additional_tile_ids
-            .remove(&AdditionalTileType::Unconnected),
+        t_connection: additional_tile_ids.remove(&AdditionalTileType::TConnection),
+        unconnected: additional_tile_ids.remove(&AdditionalTileType::Unconnected),
         end_piece: additional_tile_ids.remove(&AdditionalTileType::EndPiece),
         broken,
         open,
@@ -255,20 +246,14 @@ pub fn get_multitile_sprite_from_additional_tiles(
 }
 
 pub fn to_weighted_vec(
-    indices: Option<
-        MeabyVec<__MeabyWeightedDeserializationFix<MeabyVec<SpriteIndex>>>,
-    >,
+    indices: Option<MeabyVec<__MeabyWeightedDeserializationFix<MeabyVec<SpriteIndex>>>>,
 ) -> Option<Vec<Weighted<Rotates>>> {
     let mut mapped_indices = Vec::new();
 
     for fg_indices_outer in indices?.into_vec() {
         let (indices_vec, weight) = match fg_indices_outer {
-            __MeabyWeightedDeserializationFix::NotWeighted(nw) => {
-                (nw.into_vec(), 1)
-            },
-            __MeabyWeightedDeserializationFix::Weighted(w) => {
-                (w.data.into_vec(), w.weight)
-            },
+            __MeabyWeightedDeserializationFix::NotWeighted(nw) => (nw.into_vec(), 1),
+            __MeabyWeightedDeserializationFix::Weighted(w) => (w.data.into_vec(), w.weight),
         };
 
         match Rotates::try_from(indices_vec) {
@@ -294,23 +279,15 @@ pub struct AdditionalTile {
     pub id: AdditionalTileType,
     pub rotates: Option<bool>,
     pub animated: Option<bool>,
-    pub fg: Option<
-        MeabyVec<__MeabyWeightedDeserializationFix<MeabyVec<SpriteIndex>>>,
-    >,
-    pub bg: Option<
-        MeabyVec<__MeabyWeightedDeserializationFix<MeabyVec<SpriteIndex>>>,
-    >,
+    pub fg: Option<MeabyVec<__MeabyWeightedDeserializationFix<MeabyVec<SpriteIndex>>>>,
+    pub bg: Option<MeabyVec<__MeabyWeightedDeserializationFix<MeabyVec<SpriteIndex>>>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Tile {
     pub id: MeabyVec<CDDAIdentifier>,
-    pub fg: Option<
-        MeabyVec<__MeabyWeightedDeserializationFix<MeabyVec<SpriteIndex>>>,
-    >,
-    pub bg: Option<
-        MeabyVec<__MeabyWeightedDeserializationFix<MeabyVec<SpriteIndex>>>,
-    >,
+    pub fg: Option<MeabyVec<__MeabyWeightedDeserializationFix<MeabyVec<SpriteIndex>>>>,
+    pub bg: Option<MeabyVec<__MeabyWeightedDeserializationFix<MeabyVec<SpriteIndex>>>>,
     pub rotates: Option<bool>,
     pub animated: Option<bool>,
     pub multitile: Option<bool>,

@@ -1,24 +1,20 @@
 use crate::cdda_data::item::{ItemEntry, ItemGroupSubtype};
-use crate::cdda_data::store::CddaData;
+use crate::cdda_data::store::CDDAData;
 use crate::cdda_data::vehicle_parts::{CDDAVehiclePart, Location};
 use crate::cdda_data::vehicles::VehiclePart;
 use crate::cdda_data::{GetIdentifier, TileLayer};
-use crate::map::map_data::{
-    MapGenGaspumpFuelType, MapGenMonsterType, VehicleStatus,
-};
+use crate::map::map_data::{MapGenGaspumpFuelType, MapGenMonsterType, VehicleStatus};
 use crate::map::*;
 use crate::properties::{
-    ComputersProperty, CorpsesProperty, FieldsProperty, FurnitureProperty,
-    GaspumpsProperty, MonstersProperty, NestedProperty, SignsProperty,
-    TerrainProperty, ToiletsProperty, TrapsProperty, VehiclesProperty,
+    ComputersProperty, CorpsesProperty, FieldsProperty, FurnitureProperty, GaspumpsProperty,
+    MonstersProperty, NestedProperty, SignsProperty, TerrainProperty, ToiletsProperty,
+    TrapsProperty, VehiclesProperty,
 };
-use crate::tileset::legacy_tileset::TilesheetCDDAId;
 use crate::util::{GetRandom, Rotation};
 use anyhow::{Error, anyhow};
 use cdda_lib::types::{CDDAIdentifier, NumberOrRange, ParameterIdentifier};
 use cdda_lib::{
-    MapgenCellCoordinates, NULL_FIELD, NULL_FURNITURE, NULL_NESTED,
-    NULL_TERRAIN, NULL_TRAP,
+    MapgenCellCoordinates, NULL_FIELD, NULL_FURNITURE, NULL_NESTED, NULL_TERRAIN, NULL_TRAP,
 };
 use glam::{IVec2, UVec2};
 use indexmap::IndexMap;
@@ -31,6 +27,7 @@ use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
+use crate::tileset::tilesheet::TilesheetCDDAId;
 
 impl Property for TerrainProperty {
     fn apply_to_instantiation(
@@ -38,29 +35,23 @@ impl Property for TerrainProperty {
         _mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
         let mut rng = rng();
 
-        let ident = self.mapgen_value.get_random_identifier(
-            &mut rng,
-            &instantiation.calculated_parameters.0,
-        )?;
+        let ident = self
+            .mapgen_value
+            .get_random_identifier(&mut rng, &instantiation.calculated_parameters.0)?;
 
         if ident == CDDAIdentifier::from(NULL_TERRAIN) {
-            instantiation.place_terrain(
-                position.into(),
-                TilesheetCDDAId::simple(NULL_TERRAIN),
-            );
+            instantiation.place_terrain(position.into(), PlacedCDDAObject::simple(NULL_TERRAIN));
 
             return Ok(());
         }
 
         instantiation.place_terrain(
             MapgenCellCoordinates::from(position),
-            MappedCDDAId::simple(TilesheetCDDAId::simple(
-                json_data.replace_possible_region_settings(&mut rng, ident),
-            )),
+            PlacedCDDAObject::simple(json_data.replace_possible_region_settings(&mut rng, ident)),
         );
 
         Ok(())
@@ -75,8 +66,9 @@ impl Property for TerrainProperty {
             .get_constant_identifier(calculated_parameters)
             .ok()?;
 
+        // TODO: Correct ident
         Some(Representation {
-            id: TilesheetCDDAId::simple(ident),
+            id: TilesheetCDDAId(ident),
             tile_layer: TileLayer::Terrain,
         })
     }
@@ -92,7 +84,7 @@ impl Property for MonstersProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), anyhow::Error> {
         let mut rng = rng();
 
@@ -106,19 +98,15 @@ impl Property for MonstersProperty {
         {
             true => match &monster.id {
                 MapGenMonsterType::Monster { monster } => monster
-                    .get_random_identifier(
-                        &mut rng,
-                        &instantiation.calculated_parameters.0,
-                    )
+                    .get_random_identifier(&mut rng, &instantiation.calculated_parameters.0)
                     .ok(),
                 MapGenMonsterType::MonsterGroup { group } => {
-                    let id = group.get_random_identifier(
-                        &mut rng,
-                        &instantiation.calculated_parameters.0,
-                    )?;
-                    let mon_group = json_data.monster_groups.get(&id).ok_or(
-                        anyhow::anyhow!("Could not find monster group {}", id),
-                    )?;
+                    let id = group
+                        .get_random_identifier(&mut rng, &instantiation.calculated_parameters.0)?;
+                    let mon_group = json_data
+                        .monster_groups
+                        .get(&id)
+                        .ok_or(anyhow::anyhow!("Could not find monster group {}", id))?;
 
                     let rand_monster = mon_group.get_random_monster(
                         &mut rng,
@@ -126,10 +114,12 @@ impl Property for MonstersProperty {
                         &instantiation.calculated_parameters.0,
                     )?;
 
-                    Some(rand_monster.get_random_identifier(
-                        &mut rng,
-                        &instantiation.calculated_parameters.0,
-                    )?)
+                    Some(
+                        rand_monster.get_random_identifier(
+                            &mut rng,
+                            &instantiation.calculated_parameters.0,
+                        )?,
+                    )
                 },
             },
             false => None,
@@ -138,10 +128,7 @@ impl Property for MonstersProperty {
         match ident {
             None => Ok(()),
             Some(ident) => {
-                instantiation.place_monster(
-                    position.into(),
-                    TilesheetCDDAId::simple(ident),
-                );
+                instantiation.place_monster(position.into(), PlacedCDDAObject::simple(ident));
 
                 Ok(())
             },
@@ -160,7 +147,7 @@ impl Property for MonstersProperty {
                     .get_constant_identifier(calculated_parameters)
                     .ok()?;
                 Some(Representation {
-                    id: TilesheetCDDAId::simple(monster),
+                    id: TilesheetCDDAId(monster),
                     tile_layer: TileLayer::Monster,
                 })
             },
@@ -180,21 +167,19 @@ impl Property for FurnitureProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
         let mut rng = rng();
 
-        let ident = self.mapgen_value.get_random_identifier(
-            &mut rng,
-            &instantiation.calculated_parameters.0,
-        )?;
+        let ident = self
+            .mapgen_value
+            .get_random_identifier(&mut rng, &instantiation.calculated_parameters.0)?;
 
         if ident == CDDAIdentifier::from(NULL_FURNITURE) {
             return Ok(());
         }
 
-        instantiation
-            .place_furniture(position.into(), TilesheetCDDAId::simple(ident));
+        instantiation.place_furniture(position.into(), PlacedCDDAObject::simple(ident));
 
         Ok(())
     }
@@ -209,7 +194,7 @@ impl Property for FurnitureProperty {
             .ok()?;
 
         Some(Representation {
-            id: TilesheetCDDAId::simple(id),
+            id: TilesheetCDDAId(id),
             tile_layer: TileLayer::Furniture,
         })
     }
@@ -231,12 +216,9 @@ impl Property for SignsProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
-        instantiation.place_furniture(
-            position.into(),
-            TilesheetCDDAId::simple("f_sign"),
-        );
+        instantiation.place_furniture(position.into(), PlacedCDDAObject::simple("f_sign"));
 
         Ok(())
     }
@@ -259,7 +241,7 @@ impl Property for NestedProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
         let mut rng = rng();
         let nested_chunk = self.nested.get_random(&mut rng);
@@ -267,10 +249,7 @@ impl Property for NestedProperty {
         let selected_chunk = nested_chunk
             .chunks
             .get_random(&mut rng)
-            .get_random_identifier(
-                &mut rng,
-                &instantiation.calculated_parameters.0,
-            )?;
+            .get_random_identifier(&mut rng, &instantiation.calculated_parameters.0)?;
 
         if selected_chunk == CDDAIdentifier::from(NULL_NESTED) {
             return Ok(());
@@ -278,20 +257,16 @@ impl Property for NestedProperty {
 
         let nested_mapgen = match json_data.map_data.get(&selected_chunk) {
             None => {
-                return Err(anyhow!(
-                    "Nested Mapgen {} not found",
-                    selected_chunk
-                ));
+                return Err(anyhow!("Nested Mapgen {} not found", selected_chunk));
             },
             Some(v) => v,
         };
 
-        let instantiated_mapgen = InstantiatedMapgen::new()
-            .calculate_parameters(
-                CalculateRandomParameters,
-                nested_mapgen,
-                json_data,
-            )?;
+        let instantiated_mapgen = InstantiatedMapgen::new().calculate_parameters(
+            CalculateRandomParameters,
+            nested_mapgen,
+            json_data,
+        )?;
 
         instantiation.place_nested(position.into(), instantiated_mapgen);
 
@@ -316,7 +291,7 @@ impl Property for FieldsProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
         let mut rng = rng();
         let field = self.field.get_random(&mut rng);
@@ -327,7 +302,7 @@ impl Property for FieldsProperty {
 
         instantiation.place_field(
             position.into(),
-            TilesheetCDDAId::simple(field.field.clone()),
+            PlacedCDDAObject::simple(field.field.clone()),
         );
 
         Ok(())
@@ -351,7 +326,7 @@ impl Property for GaspumpsProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
         let mut rng = rng();
         let gaspump = self.gaspumps.get_random(&mut rng);
@@ -359,15 +334,13 @@ impl Property for GaspumpsProperty {
         let id = match &gaspump.fuel {
             None => "t_gas_pump",
             Some(fuel) => match fuel {
-                MapGenGaspumpFuelType::Gasoline
-                | MapGenGaspumpFuelType::Avgas => "t_gas_pump",
+                MapGenGaspumpFuelType::Gasoline | MapGenGaspumpFuelType::Avgas => "t_gas_pump",
                 MapGenGaspumpFuelType::Diesel => "t_diesel_pump",
                 MapGenGaspumpFuelType::Jp8 => "t_jp8_pump",
             },
         };
 
-        instantiation
-            .place_furniture(position.into(), TilesheetCDDAId::simple(id));
+        instantiation.place_furniture(position.into(), PlacedCDDAObject::simple(id));
 
         Ok(())
     }
@@ -390,12 +363,9 @@ impl Property for ComputersProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
-        instantiation.place_furniture(
-            position.into(),
-            TilesheetCDDAId::simple("f_console"),
-        );
+        instantiation.place_furniture(position.into(), PlacedCDDAObject::simple("f_console"));
 
         Ok(())
     }
@@ -418,12 +388,9 @@ impl Property for ToiletsProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
-        instantiation.place_furniture(
-            position.into(),
-            TilesheetCDDAId::simple("f_toilet"),
-        );
+        instantiation.place_furniture(position.into(), PlacedCDDAObject::simple("f_toilet"));
 
         Ok(())
     }
@@ -446,21 +413,17 @@ impl Property for TrapsProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
         let mut rng = rng();
         let trap = self.trap.get_random(&mut rng);
-        let ident = trap.get_random_identifier(
-            &mut rng,
-            &instantiation.calculated_parameters.0,
-        )?;
+        let ident = trap.get_random_identifier(&mut rng, &instantiation.calculated_parameters.0)?;
 
         if ident == CDDAIdentifier::from(NULL_TRAP) {
             return Ok(());
         }
 
-        instantiation
-            .place_furniture(position.into(), TilesheetCDDAId::simple(ident));
+        instantiation.place_furniture(position.into(), PlacedCDDAObject::simple(ident));
 
         Ok(())
     }
@@ -502,17 +465,14 @@ impl Property for VehiclesProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
         let mut rng = rng();
         let mapgen_vehicle = self.vehicles.get_random(&mut rng);
 
         let vehicle = match json_data.vehicles.get(&mapgen_vehicle.vehicle) {
             None => {
-                return Err(anyhow!(
-                    "Vehicle {} not found",
-                    mapgen_vehicle.vehicle
-                ));
+                return Err(anyhow!("Vehicle {} not found", mapgen_vehicle.vehicle));
             },
             Some(v) => v,
         };
@@ -565,41 +525,30 @@ impl Property for VehiclesProperty {
 
                 let vp_entry = match json_data.vehicle_parts.get(&raw_ident) {
                     None => {
-                        warn!(
-                            "Vehicle Part {} does not exist in cdda data",
-                            raw_ident
-                        );
+                        warn!("Vehicle Part {} does not exist in cdda data", raw_ident);
                         continue;
                     },
                     Some(vp) => vp,
                 };
 
                 let location: Location = Location::from_str(
-                    &vp_entry
-                        .location
-                        .clone()
-                        .unwrap_or("structure".to_string()),
+                    &vp_entry.location.clone().unwrap_or("structure".to_string()),
                 )
                 .unwrap_or(Location::Structure);
 
-                let highest_priority_part =
-                    match highest_priority_parts.get(&part_position) {
-                        None => {
-                            highest_priority_parts.insert(
-                                part_position,
-                                (vp_entry, ty.clone(), location.priority()),
-                            );
+                let highest_priority_part = match highest_priority_parts.get(&part_position) {
+                    None => {
+                        highest_priority_parts
+                            .insert(part_position, (vp_entry, ty.clone(), location.priority()));
 
-                            highest_priority_parts.get(&part_position).unwrap()
-                        },
-                        Some(p) => p,
-                    };
+                        highest_priority_parts.get(&part_position).unwrap()
+                    },
+                    Some(p) => p,
+                };
 
                 if location.priority() > highest_priority_part.2 {
-                    highest_priority_parts.insert(
-                        part_position,
-                        (vp_entry, ty, location.priority()),
-                    );
+                    highest_priority_parts
+                        .insert(part_position, (vp_entry, ty, location.priority()));
                 }
             }
         }
@@ -635,19 +584,17 @@ impl Property for VehiclesProperty {
                         TileState::Broken
                     }
                 },
-                VehicleStatus::Perfect | VehicleStatus::Undamaged => {
-                    TileState::Normal
-                },
+                VehicleStatus::Perfect | VehicleStatus::Undamaged => TileState::Normal,
             };
 
             instantiation.place_furniture(
                 (position.as_ivec2() + pos).as_uvec2().into(),
-                MappedCDDAId {
-                    tilesheet_id: TilesheetCDDAId {
-                        id: part.id.clone(),
-                        prefix: Some("vp".to_string()),
-                        postfix: ty.map(|t| t.variant),
-                    },
+                PlacedCDDAObject {
+                    cdda_object_id: CDDAIdentifier(format!(
+                        "vp_{}{}",
+                        part.id,
+                        ty.map(|t| t.variant).unwrap_or("".to_string())
+                    )),
                     rotation,
                     is_broken: tile_state == TileState::Broken,
                     is_open: false,
@@ -676,7 +623,7 @@ impl Property for CorpsesProperty {
         mapgen: &MapGen,
         instantiation: &mut InstantiatedMapgen<ParametersCalculated>,
         position: UVec2,
-        json_data: &CddaData,
+        json_data: &CDDAData,
     ) -> Result<(), Error> {
         let mut rng = rng();
         let mapgen_corpse = self.corpses.get_random(&mut rng);
@@ -704,11 +651,7 @@ impl Property for CorpsesProperty {
 
         instantiation.place_monster(
             position.into(),
-            TilesheetCDDAId {
-                id: monster.clone(),
-                prefix: Some("corpse".into()),
-                postfix: None,
-            },
+            CDDAIdentifier(format!("corpse_{}", monster))
         );
 
         Ok(())

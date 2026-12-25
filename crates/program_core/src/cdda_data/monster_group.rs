@@ -91,16 +91,12 @@ impl CDDAMonsterGroup {
                 let id = group
                     .get_random_identifier(rng, calculated_parameters)
                     .unwrap();
-                let group = monstergroups.get(&id).ok_or(
-                    GetRandomMonsterError::MissingMonstergroup(id.to_string()),
-                )?;
+                let group = monstergroups
+                    .get(&id)
+                    .ok_or(GetRandomMonsterError::MissingMonstergroup(id.to_string()))?;
 
                 group
-                    .get_random_monster(
-                        rng,
-                        monstergroups,
-                        calculated_parameters,
-                    )?
+                    .get_random_monster(rng, monstergroups, calculated_parameters)?
                     .clone()
             },
         };
