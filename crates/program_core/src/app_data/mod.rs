@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 use serde_with::DeserializeFromStr;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::Arc;
 use strum_macros::EnumString;
 use thiserror::Error;
 
@@ -34,6 +33,10 @@ impl SavedData {
         self.openable_projects
             .insert(project_name.clone(), path.clone());
         self.recent_projects.insert(project_name, path.clone());
+    }
+
+    pub fn should_show_welcome_window(&self) -> bool {
+        self.config.cdda_path.is_none()
     }
 }
 

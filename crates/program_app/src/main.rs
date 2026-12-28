@@ -15,7 +15,7 @@ use program_io::cdda_json::{get_saved_editor_data, load_cdda_json_data};
 use program_io::project_file::load_projects;
 use program_ui::top_level_logic::logic_delegate;
 use program_ui::top_level_ui::ui_delegate;
-use program_ui::{PROGRAM_NAME, get_native_options};
+use program_ui::{EditorApp, PROGRAM_NAME, get_native_options};
 use serde::Serialize;
 use thiserror::Error;
 
@@ -147,22 +147,6 @@ fn app_ready(app_data: &mut AppData) -> Result<(), ()> {
     Ok(())
 }
 
-pub struct EditorApp {
-    pub app_data: AppData,
-}
-
-impl eframe::App for EditorApp {
-    fn logic(&mut self, ctx: &Context, frame: &mut Frame) {
-        // Delegate function in program_ui
-        logic_delegate(&mut self.app_data, ctx, frame);
-    }
-
-    fn ui(&mut self, ui: &mut Ui, frame: &mut Frame) {
-        // Delegate function in program_ui
-        ui_delegate(&mut self.app_data, ui, frame);
-    }
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> Result<eframe::Result, anyhow::Error> {
     env_logger::init();
@@ -180,18 +164,18 @@ fn main() -> Result<eframe::Result, anyhow::Error> {
         PROGRAM_NAME,
         get_native_options(),
         Box::new(move |cc| {
-            let editor_app = EditorApp {
-                app_data: AppData {
+            let editor_app = EditorApp::new(
+                cc,
+                AppData {
                     loaded_tilesheet: None,
                     cdda_data: None,
                     fallback_tilesheet,
                     loaded_projects,
                     saved_data,
                 },
-            };
+            );
 
-            program_ui::init(cc, &editor_app.app_data);
-            egui_extras::install_image_loaders(&cc.egui_ctx);
+            program_ui::init(cc, &editor_app);
 
             Ok(Box::new(editor_app))
         }),

@@ -1,18 +1,23 @@
 use crate::components::{menu_bar, top_bar};
-use crate::world_render;
+use crate::{viewports, world_render, PROGRAM_NAME, EditorApp};
 use eframe::Frame;
 use eframe::emath::Align;
 use egui::{Id, Layout, Ui, emath};
 use egui_toast::Toasts;
 use program_core::app_data::AppData;
+use crate::components::top_bar::TopBarOptions;
 
-pub fn ui_delegate(editor_app: &mut AppData, ui: &mut Ui, frame: &mut Frame) {
+pub fn ui_delegate(editor_app: &mut EditorApp, ui: &mut Ui, frame: &mut Frame) {
     let mut toasts = Toasts::new()
         .anchor(emath::align::Align2::RIGHT_TOP, [0.0, 75.0])
         .order(egui::layers::Order::Tooltip);
 
-    top_bar::render_top_bar(editor_app, ui, frame);
-    menu_bar::render_menu_bar(editor_app, ui, &mut toasts);
+    top_bar::render_top_bar(ui, PROGRAM_NAME, TopBarOptions::default());
+    menu_bar::render_menu_bar(&mut editor_app.app_data, ui, &mut toasts);
+
+    if editor_app.app_data.saved_data.should_show_welcome_window() {
+        viewports::welcome::show_welcome_window(editor_app, ui, frame);
+    }
 
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE)

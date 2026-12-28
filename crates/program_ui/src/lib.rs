@@ -1,18 +1,24 @@
-pub mod components;
+pub(crate) mod components;
 pub mod top_level_logic;
 pub mod top_level_ui;
-mod world_render;
+pub(crate) mod viewports;
+pub(crate) mod world_render;
 
+use crate::top_level_logic::logic_delegate;
+use crate::top_level_ui::ui_delegate;
 use crate::world_render::init_shader;
 use eframe::emath::vec2;
 use eframe::epaint::text::{FontData, FontDefinitions};
 use eframe::epaint::{Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke};
-use eframe::{CreationContext, NativeOptions, Renderer};
-use egui::{ImageSource, Theme, Visuals, include_image};
+use eframe::{CreationContext, Frame, NativeOptions, Renderer};
+use egui::{
+    ColorImage, Context, ImageSource, TextureHandle, TextureOptions, Theme, Ui, Visuals,
+    include_image,
+};
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
+use program_core::app_data::AppData;
 use program_core::asset_path;
 use std::sync::Arc;
-use program_core::app_data::AppData;
 
 pub const ICON: &'static [u8] = include_bytes!(asset_path!("/app_icon/256x256.png"));
 pub const UNIFONT_DATA: &'static [u8] = include_bytes!(asset_path!("fonts/unifont.ttf"));
@@ -43,10 +49,11 @@ pub mod colors {
     pub const TEXT_DIM: Color32 = Color32::from_rgb(0x67, 0x67, 0x67);
 }
 
-pub fn init(cc: &CreationContext, app_data: &AppData) {
+pub fn init(cc: &CreationContext, editor_app: &EditorApp) {
     init_theme(&cc.egui_ctx);
     init_i18n();
-    init_shader(cc, app_data);
+    init_shader(cc, &editor_app.app_data);
+    egui_extras::install_image_loaders(&cc.egui_ctx);
 }
 
 fn init_i18n() {
@@ -174,4 +181,41 @@ fn fonts() -> FontDefinitions {
         }
     }
     font_definitions
+}
+
+pub struct EditorApp {
+    app_data: AppData,
+
+    welcome_bg_texture_handle: TextureHandle,
+}
+
+impl EditorApp {
+    pub fn new(cc: &CreationContext, app_data: AppData) -> Self {
+        let img = image::load_from_memory(include_bytes!(asset_path!("showcase-ultica.png")))
+            .expect("Failed to decode embedded image")
+            .to_rgba8();
+        let size = [img.width() as usize, img.height() as usize];
+        let color_image = ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+
+        let bg_texture =
+            cc.egui_ctx
+                .load_texture("showcase-ultica", color_image, TextureOptions::default());
+
+        Self {
+            app_data,
+            welcome_bg_texture_handle: bg_texture,
+        }
+    }
+}
+
+impl eframe::App for EditorApp {
+    fn logic(&mut self, ctx: &Context, frame: &mut Frame) {
+        // Delegate function in program_ui
+        logic_delegate(&mut self.app_data, ctx, frame);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, frame: &mut Frame) {
+        // Delegate function in program_ui
+        ui_delegate(self, ui, frame);
+    }
 }

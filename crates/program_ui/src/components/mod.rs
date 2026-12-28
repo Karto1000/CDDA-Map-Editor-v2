@@ -1,3 +1,3 @@
-pub mod menu_bar;
-pub mod top_bar;
-mod toggle_button;
+pub(crate) mod menu_bar;
+pub(crate) mod top_bar;
+pub(crate) mod toggle_button;

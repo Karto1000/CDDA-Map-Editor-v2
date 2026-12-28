@@ -16,3 +16,6 @@ egui-i18n.workspace = true
 egui-wgpu.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
+bon.workspace = true
+egui_extras.workspace = true
+image.workspace = true

@@ -2,7 +2,7 @@ use eframe::Frame;
 use egui::Context;
 use program_core::app_data::AppData;
 
-fn handle_window_resize(ctx: &egui::Context) {
+pub(crate) fn handle_window_resize(ctx: &Context) {
     // Don't allow resizing if the window is maximized
     if ctx.input(|i| i.viewport().maximized.unwrap_or(false)) {
         return;
