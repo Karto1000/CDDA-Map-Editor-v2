@@ -2,6 +2,7 @@ use crate::format::{Load, LoadError};
 use crate::saved_data::ProgramDataLoader;
 use anyhow::{Error, anyhow};
 use cdda_lib::types::{CDDAIdentifier, ImportCDDAObject, MeabyVec};
+use crossbeam_channel::{bounded, unbounded};
 use directories::ProjectDirs;
 use glam::UVec2;
 use log::{debug, error, info, warn};
@@ -20,12 +21,16 @@ use program_core::map::overmap::{
     CDDAOvermapLocationIntermediate, CDDAOvermapSpecialIntermediate, CDDAOvermapTerrainIntermediate,
 };
 use program_core::palette::{CDDAPalette, CDDAPaletteIntermediate};
+use program_core::skip_err;
+use serde_json::json;
 use std::collections::HashMap;
 use std::fs;
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
-use walkdir::WalkDir;
+use std::thread::{Thread, spawn};
+use serde::__private230::de::content_as_str;
+use walkdir::{DirEntry, WalkDir};
 
 pub fn parse_json_entries(path: &Path) -> Result<Vec<CDDAJsonEntry>, Error> {
     info!("Reading and parsing json file at {}", path.display());
@@ -370,49 +375,122 @@ pub struct CDDADataLoader {
 
 impl Load<CDDAData> for CDDADataLoader {
     fn load(&mut self) -> Result<CDDAData, LoadError> {
-        let walkdir = WalkDir::new(&self.json_path);
-
         let mut cdda_data = CDDAData::default();
         cdda_data.add_hardcoded_map_data();
 
-        let mut intermediate_data = IntermediateCDDAJsonData::default();
+        let (tx, rx) = unbounded();
 
-        for entry in walkdir {
-            let entry = entry.map_err(|e| e.into_io_error().unwrap())?;
+        let data_path = self.json_path.clone();
+        let reader = spawn(move || {
+            let walkdir = WalkDir::new(data_path);
 
-            let path = entry.path();
-            let extension = match path.extension() {
-                None => {
-                    info!(
-                        "Skipping entry {:?} because it does not have an extension",
-                        entry.path()
-                    );
+            for entry in walkdir {
+                let entry = match entry {
+                    Ok(e) => e,
+                    Err(e) => {
+                        error!("Error while reading CDDA data {}", e);
+                        continue;
+                    },
+                };
+
+                let path = entry.path().to_path_buf();
+                let extension = match path.extension() {
+                    None => {
+                        info!(
+                            "Skipping entry {:?} because it does not have an extension",
+                            entry.path()
+                        );
+                        continue;
+                    },
+                    Some(e) => e,
+                };
+
+                if extension != "json" {
+                    info!("Skipping {:?} because it is not a json file", entry.path());
                     continue;
-                },
-                Some(e) => e,
-            };
+                }
 
-            if extension != "json" {
-                info!("Skipping {:?} because it is not a json file", entry.path());
-                continue;
+                let buf = fs::read(path.clone()).unwrap();
+                tx.send((buf, path)).unwrap();
+            }
+        });
+
+        let consumer = spawn(move || {
+            let mut intermediate_data = IntermediateCDDAJsonData::default();
+
+            while let Ok((mut contents, path)) = rx.recv() {
+                let entries =
+                    match simd_json::from_slice::<Vec<CDDAJsonEntry>>(contents.as_mut_slice()) {
+                        Ok(v) => v,
+                        Err(e) => {
+                            error!("Error while parsing CDDA data {}", e);
+                            continue;
+                        },
+                    };
+
+                match set_intermediate_data_from_json_entries(&mut intermediate_data, path.as_path(), entries) {
+                    Ok(_) => {}
+                    Err(e) => {
+                        error!("Error while setting intermediate_data {}", e);
+                    }
+                }
             }
 
-            let deserialized_entries = match parse_json_entries(&path) {
-                Ok(d) => d,
-                Err(_) => continue,
-            };
+            intermediate_data
+        });
 
-            set_intermediate_data_from_json_entries(
-                &mut intermediate_data,
-                &path,
-                deserialized_entries,
-            )?;
-        }
+        reader.join().unwrap();
+        let intermediate_data = consumer.join().unwrap();
 
         replace_data_in_cdda_data(&mut cdda_data, intermediate_data)?;
 
         Ok(cdda_data)
     }
+
+    // fn load(&mut self) -> Result<CDDAData, LoadError> {
+    //     let walkdir = WalkDir::new(&self.json_path);
+    //
+    //     let mut cdda_data = CDDAData::default();
+    //     cdda_data.add_hardcoded_map_data();
+    //
+    //     let mut intermediate_data = IntermediateCDDAJsonData::default();
+    //
+    //     for entry in walkdir {
+    //         let entry = entry.map_err(|e| e.into_io_error().unwrap())?;
+    //
+    //         let path = entry.path();
+    //         let extension = match path.extension() {
+    //             None => {
+    //                 info!(
+    //                     "Skipping entry {:?} because it does not have an extension",
+    //                     entry.path()
+    //                 );
+    //                 continue;
+    //             },
+    //             Some(e) => e,
+    //         };
+    //
+    //         if extension != "json" {
+    //             info!("Skipping {:?} because it is not a json file", entry.path());
+    //             continue;
+    //         }
+    //
+    //         let deserialized_entries = match parse_json_entries(&path) {
+    //             Ok(d) => d,
+    //             Err(_) => continue,
+    //         };
+    //
+    //         set_intermediate_data_from_json_entries(
+    //             &mut intermediate_data,
+    //             &path,
+    //             deserialized_entries,
+    //         )?;
+    //     }
+    //
+    //     replace_data_in_cdda_data(&mut cdda_data, intermediate_data)?;
+    //
+    //     Ok(cdda_data)
+    // }
 }
 
 pub fn load_cdda_json_data(
@@ -514,11 +592,12 @@ pub fn get_saved_editor_data() -> Result<SavedData, Error> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
     use crate::cdda_json::CDDADataLoader;
     use crate::format::Load;
+    use std::path::PathBuf;
+    use std::time::Instant;
 
-    const CDDA_TEST_JSON_PATH: &'static str = r"C:\CDDA\testing\data\json";
+    const CDDA_TEST_JSON_PATH: &'static str = r"C:\Users\Kartoffelbauer\Documents\dda\game0";
 
     #[test]
     fn test_load_cdda_data() {
@@ -526,6 +605,9 @@ mod tests {
             json_path: PathBuf::from(CDDA_TEST_JSON_PATH),
         };
 
+        let start = Instant::now();
         data_loader.load().expect("Loading to not fail");
+        let elapsed = start.elapsed();
+        println!("Load time: {:?}", elapsed);
     }
 }
