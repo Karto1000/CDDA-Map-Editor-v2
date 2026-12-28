@@ -4,19 +4,18 @@
 #[cfg(test)]
 mod tests;
 
-use eframe::Frame;
-use egui::{Context, Ui};
-use lazy_static::lazy_static;
+use crossbeam_channel::{Receiver, Sender, unbounded};
 use log::{info, warn};
 use program_core::__tileset::legacy_tileset::fallback::get_fallback_tilesheet;
 use program_core::app_data::AppData;
+use program_core::commands::{Command, Event};
 use program_core::project::ProjectType;
-use program_io::cdda_json::{get_saved_editor_data, load_cdda_json_data};
+use program_io::cdda_json::{CDDADataLoader, get_saved_editor_data, load_cdda_json_data};
+use program_io::format::Load;
 use program_io::project_file::load_projects;
-use program_ui::top_level_logic::logic_delegate;
-use program_ui::top_level_ui::ui_delegate;
 use program_ui::{EditorApp, PROGRAM_NAME, get_native_options};
 use serde::Serialize;
+use std::thread::spawn;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -147,6 +146,29 @@ fn app_ready(app_data: &mut AppData) -> Result<(), ()> {
     Ok(())
 }
 
+fn event_handler(command_rx: Receiver<Command>, event_tx: Sender<Event>) {
+    while let Ok(command) = command_rx.recv() {
+        match command {
+            Command::LoadCDDAData(path) => {
+                let mut loader = CDDADataLoader::new(path);
+                let data = match loader.load() {
+                    Ok(d) => d,
+                    Err(e) => {
+                        event_tx
+                            .send(Event::ErrorOccurred(e.into()))
+                            .expect("Not Possible");
+                        return;
+                    },
+                };
+
+                event_tx
+                    .send(Event::CDDADataLoaded(data))
+                    .expect("Not Possible");
+            },
+        }
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> Result<eframe::Result, anyhow::Error> {
     env_logger::init();
@@ -164,16 +186,20 @@ fn main() -> Result<eframe::Result, anyhow::Error> {
         PROGRAM_NAME,
         get_native_options(),
         Box::new(move |cc| {
-            let editor_app = EditorApp::new(
-                cc,
-                AppData {
-                    loaded_tilesheet: None,
-                    cdda_data: None,
-                    fallback_tilesheet,
-                    loaded_projects,
-                    saved_data,
-                },
-            );
+            let (command_tx, command_rx) = unbounded::<Command>();
+            let (event_tx, event_rx) = unbounded::<Event>();
+
+            let _ = spawn(|| event_handler(command_rx, event_tx));
+
+            let app_data = AppData {
+                loaded_tilesheet: None,
+                cdda_data: None,
+                fallback_tilesheet,
+                loaded_projects,
+                saved_data,
+            };
+
+            let editor_app = EditorApp::new(cc, app_data, command_tx, event_rx);
 
             program_ui::init(cc, &editor_app);
 

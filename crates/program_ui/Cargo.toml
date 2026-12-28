@@ -19,3 +19,6 @@ bytemuck.workspace = true
 bon.workspace = true
 egui_extras.workspace = true
 image.workspace = true
+rfd.workspace = true
+crossbeam-channel.workspace = true
+anyhow.workspace = true

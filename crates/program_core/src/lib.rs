@@ -13,3 +13,4 @@ pub mod tileset;
 pub mod toast;
 pub mod util;
 pub mod viewer;
+pub mod commands;

@@ -1,46 +1,62 @@
-use crate::{ICON, colors};
+use crate::{colors, EditorApp, ICON};
 use bon::Builder;
 use eframe::emath::{Align, Vec2};
 use eframe::epaint::Margin;
-use egui::{Button, Id, Layout, Ui, include_image};
+use egui::{include_image, Button, Color32, Id, Layout, Ui};
 use program_core::asset_path;
 
 const TOP_PANEL_HEIGHT: f32 = 36.;
 
-fn render_window_control_buttons(ui: &mut Ui, top_bar_options: &TopBarOptions) {
+fn render_window_control_buttons(ui: &mut Ui, editor_app: &mut EditorApp, top_bar_options: &TopBarOptions) {
     if top_bar_options.should_render_close_button {
-        let close_button = ui.add(
-            Button::image(include_image!(asset_path!("icons/close-small.png")))
-                .min_size(Vec2::new(TOP_PANEL_HEIGHT, TOP_PANEL_HEIGHT)),
-        );
-        if close_button.clicked() {
-            (top_bar_options.on_close_click)(ui, top_bar_options);
-        }
+        ui.scope(|ui| {
+            let visuals = ui.visuals_mut();
+            visuals.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+
+            let close_button = ui.add(
+                Button::image(include_image!(asset_path!("icons/close-small.png")))
+                    .min_size(Vec2::new(TOP_PANEL_HEIGHT, TOP_PANEL_HEIGHT)),
+            );
+            if close_button.clicked() {
+                (top_bar_options.on_close_click)(editor_app, ui, top_bar_options);
+            }
+        });
     }
 
     if top_bar_options.should_render_maximize_button {
-        let is_maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
-        let window_img = if is_maximized {
-            include_image!(asset_path!("icons/windowed-small.png"))
-        } else {
-            include_image!(asset_path!("icons/maximize-small.png"))
-        };
+        ui.scope(|ui| {
+            let visuals = ui.visuals_mut();
+            visuals.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
 
-        let window_button = ui
-            .add(Button::image(window_img).min_size(Vec2::new(TOP_PANEL_HEIGHT, TOP_PANEL_HEIGHT)));
-        if window_button.clicked() {
-            ui.send_viewport_cmd(egui::ViewportCommand::Maximized(!is_maximized));
-        };
+            let is_maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+            let window_img = if is_maximized {
+                include_image!(asset_path!("icons/windowed-small.png"))
+            } else {
+                include_image!(asset_path!("icons/maximize-small.png"))
+            };
+
+            let window_button = ui
+                .add(Button::image(window_img).min_size(Vec2::new(TOP_PANEL_HEIGHT, TOP_PANEL_HEIGHT)));
+            if window_button.clicked() {
+                ui.send_viewport_cmd(egui::ViewportCommand::Maximized(!is_maximized));
+            };
+        });
     }
 
     if top_bar_options.should_render_minimize_button {
-        let minimize_button = ui.add(
-            Button::image(include_image!(asset_path!("icons/hide-small.png")))
-                .min_size(Vec2::new(TOP_PANEL_HEIGHT, TOP_PANEL_HEIGHT)),
-        );
-        if minimize_button.clicked() {
-            ui.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-        }
+        ui.scope(|ui| {
+            let visuals = ui.visuals_mut();
+            visuals.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+
+            let minimize_button = ui.add(
+                Button::image(include_image!(asset_path!("icons/hide-small.png")))
+                    .min_size(Vec2::new(TOP_PANEL_HEIGHT, TOP_PANEL_HEIGHT)),
+            );
+
+            if minimize_button.clicked() {
+                ui.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            }
+        });
     }
 }
 
@@ -59,28 +75,14 @@ pub struct TopBarOptions {
     should_render_close_button: bool,
 
     #[builder(default = Box::new(default_on_close_click))]
-    on_close_click: Box<dyn Fn(&mut Ui, &TopBarOptions)>,
+    on_close_click: Box<dyn Fn(&mut EditorApp, &mut Ui, &TopBarOptions)>,
 }
 
-fn default_on_close_click(ui: &mut Ui, options: &TopBarOptions) {
+fn default_on_close_click(_: &mut EditorApp, ui: &mut Ui, options: &TopBarOptions) {
     ui.send_viewport_cmd(egui::ViewportCommand::Close);
 }
 
-impl Default for TopBarOptions {
-    fn default() -> Self {
-        Self {
-            should_render_icon: true,
-            should_render_minimize_button: true,
-            should_render_maximize_button: true,
-            should_render_close_button: true,
-            on_close_click: Box::new(|ui, _| {
-                ui.send_viewport_cmd(egui::ViewportCommand::Close);
-            }),
-        }
-    }
-}
-
-pub fn render_top_bar(ui: &mut Ui, title: impl Into<String>, options: TopBarOptions) {
+pub fn render_top_bar<'a>(ui: &mut Ui, title: impl Into<String>, editor_app: &mut EditorApp, options: TopBarOptions) {
     // We want to hide the title bar on linux when we go fullscreen
     #[cfg(target_os = "linux")]
     {
@@ -102,7 +104,7 @@ pub fn render_top_bar(ui: &mut Ui, title: impl Into<String>, options: TopBarOpti
         .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    render_window_control_buttons(ui, &options);
+                    render_window_control_buttons(ui, editor_app, &options);
 
                     let title_bar_rect = ui.available_rect_before_wrap();
                     let title_bar_response = ui.interact(

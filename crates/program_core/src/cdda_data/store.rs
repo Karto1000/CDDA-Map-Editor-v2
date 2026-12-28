@@ -1,7 +1,3 @@
-//! The loaded CDDA json data as a domain store.
-//!
-//! Was `Mutex<Option<DeserializedCDDAJsonData>>` behind a Tauri state handle;
-//! the loader that produces it lives in `program_io::cdda_json`.
 use super::*;
 use crate::cdda_data::furniture::CDDAFurniture;
 use crate::cdda_data::item::CDDAItemGroup;

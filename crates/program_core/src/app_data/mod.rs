@@ -16,7 +16,7 @@ pub const DEFAULT_Z_LEVEL: i32 = 0;
 pub type ZLevel = i32;
 
 /// Contains data that is saved to the `config.json` file in the Application Data folder
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct SavedData {
     pub config: ProgramConfig,
 
@@ -25,6 +25,20 @@ pub struct SavedData {
     pub opened_project: Option<ProjectName>,
 
     pub available_tilesets: Option<Vec<String>>,
+    pub should_show_welcome_window: bool
+}
+
+impl Default for SavedData {
+    fn default() -> Self {
+        Self {
+            config: Default::default(),
+            recent_projects: Default::default(),
+            openable_projects: Default::default(),
+            opened_project: None,
+            available_tilesets: None,
+            should_show_welcome_window: true,
+        }
+    }
 }
 
 impl SavedData {
@@ -33,10 +47,6 @@ impl SavedData {
         self.openable_projects
             .insert(project_name.clone(), path.clone());
         self.recent_projects.insert(project_name, path.clone());
-    }
-
-    pub fn should_show_welcome_window(&self) -> bool {
-        self.config.cdda_path.is_none()
     }
 }
 
@@ -58,7 +68,6 @@ pub struct ProgramConfig {
     pub json_data_path: PathBuf,
     pub config_path: PathBuf,
     pub selected_tileset: Option<String>,
-    pub theme: Theme,
     pub keybinds: HashSet<Keybind>,
     pub is_grid_visible: bool,
 }
@@ -76,17 +85,17 @@ pub enum SelectedTilesetError {
 }
 
 impl ProgramConfig {
-    pub fn get_cdda_path(&self) -> Result<PathBuf, crate::app_data::CDDAPathError> {
+    pub fn get_cdda_path(&self) -> Result<PathBuf, CDDAPathError> {
         self.cdda_path
             .as_ref()
             .ok_or(crate::app_data::CDDAPathError::NoCDDAPathSet)
             .map(Clone::clone)
     }
 
-    pub fn get_selected_tileset(&self) -> Result<String, crate::app_data::SelectedTilesetError> {
+    pub fn get_selected_tileset(&self) -> Result<String, SelectedTilesetError> {
         self.selected_tileset
             .as_ref()
-            .ok_or(crate::app_data::SelectedTilesetError::NoTilesetSelected)
+            .ok_or(SelectedTilesetError::NoTilesetSelected)
             .map(Clone::clone)
     }
 }
@@ -98,7 +107,6 @@ impl Default for ProgramConfig {
             config_path: Default::default(),
             selected_tileset: None,
             json_data_path: DEFAULT_CDDA_DATA_JSON_PATH.into(),
-            theme: Theme::Dark,
             keybinds: HashSet::from_iter(vec![
                 Keybind::with_ctrl("n").action(KeybindAction::NewProject),
                 Keybind::with_ctrl("o").action(KeybindAction::OpenProject),
@@ -118,14 +126,4 @@ impl Default for ProgramConfig {
             is_grid_visible: true,
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, DeserializeFromStr, EnumString, Default)]
-#[strum(ascii_case_insensitive)]
-pub enum Theme {
-    #[default]
-    Dark,
-    Light,
-    Unknown,
-    System,
 }

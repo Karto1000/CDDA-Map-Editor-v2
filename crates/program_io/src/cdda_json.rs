@@ -2,7 +2,7 @@ use crate::format::{Load, LoadError};
 use crate::saved_data::ProgramDataLoader;
 use anyhow::{Error, anyhow};
 use cdda_lib::types::{CDDAIdentifier, ImportCDDAObject, MeabyVec};
-use crossbeam_channel::{bounded, unbounded};
+use crossbeam_channel::unbounded;
 use directories::ProjectDirs;
 use glam::UVec2;
 use log::{debug, error, info, warn};
@@ -21,16 +21,13 @@ use program_core::map::overmap::{
     CDDAOvermapLocationIntermediate, CDDAOvermapSpecialIntermediate, CDDAOvermapTerrainIntermediate,
 };
 use program_core::palette::{CDDAPalette, CDDAPaletteIntermediate};
-use program_core::skip_err;
-use serde_json::json;
 use std::collections::HashMap;
 use std::fs;
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
-use std::thread::{Thread, spawn};
-use serde::__private230::de::content_as_str;
-use walkdir::{DirEntry, WalkDir};
+use std::thread::spawn;
+use walkdir::{WalkDir};
 
 pub fn parse_json_entries(path: &Path) -> Result<Vec<CDDAJsonEntry>, Error> {
     info!("Reading and parsing json file at {}", path.display());
@@ -373,6 +370,12 @@ pub struct CDDADataLoader {
     pub json_path: PathBuf,
 }
 
+impl CDDADataLoader {
+    pub fn new(path: PathBuf) -> Self {
+        Self { json_path: path }
+    }
+}
+
 impl Load<CDDAData> for CDDADataLoader {
     fn load(&mut self) -> Result<CDDAData, LoadError> {
         let mut cdda_data = CDDAData::default();
@@ -410,8 +413,14 @@ impl Load<CDDAData> for CDDADataLoader {
                     continue;
                 }
 
-                let buf = fs::read(path.clone()).unwrap();
-                tx.send((buf, path)).unwrap();
+                let buf = match fs::read(path.clone()) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        error!("Error while reading file at {:?} into buffer; {}", path, e);
+                        continue;
+                    },
+                };
+                tx.send((buf, path)).expect("Not Possible");
             }
         });
 
@@ -428,19 +437,29 @@ impl Load<CDDAData> for CDDADataLoader {
                         },
                     };
 
-                match set_intermediate_data_from_json_entries(&mut intermediate_data, path.as_path(), entries) {
-                    Ok(_) => {}
+                match set_intermediate_data_from_json_entries(
+                    &mut intermediate_data,
+                    path.as_path(),
+                    entries,
+                ) {
+                    Ok(_) => {},
                     Err(e) => {
                         error!("Error while setting intermediate_data {}", e);
-                    }
+                        continue;
+                    },
                 }
             }
 
             intermediate_data
         });
 
-        reader.join().unwrap();
-        let intermediate_data = consumer.join().unwrap();
+        reader
+            .join()
+            .map_err(|_| LoadError::Other(anyhow!("File reader thread panicked")))?;
+
+        let intermediate_data = consumer
+            .join()
+            .map_err(|_| LoadError::Other(anyhow!("Data parser thread panicked")))?;
 
         replace_data_in_cdda_data(&mut cdda_data, intermediate_data)?;
 

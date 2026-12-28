@@ -1,6 +1,6 @@
-use eframe::Frame;
+use crate::EditorApp;
 use egui::Context;
-use program_core::app_data::AppData;
+use program_core::commands::Event;
 
 pub(crate) fn handle_window_resize(ctx: &Context) {
     // Don't allow resizing if the window is maximized
@@ -57,6 +57,21 @@ pub(crate) fn handle_window_resize(ctx: &Context) {
     }
 }
 
-pub fn logic_delegate(app_data: &mut AppData, ctx: &Context, frame: &mut Frame) {
+fn process_events(editor_app: &mut EditorApp) {
+    match editor_app.event_rx.try_recv() {
+        Ok(e) => match e {
+            Event::CDDADataLoaded(d) => {
+                editor_app.app_data.cdda_data = Some(d);
+            },
+            Event::ErrorOccurred(e) => {
+                editor_app.error_queue.push_back(e);
+            },
+        },
+        Err(_) => {},
+    }
+}
+
+pub fn logic_delegate(editor_app: &mut EditorApp, ctx: &Context) {
     handle_window_resize(ctx);
+    process_events(editor_app);
 }

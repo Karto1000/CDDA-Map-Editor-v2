@@ -4,9 +4,11 @@ pub mod top_level_ui;
 pub(crate) mod viewports;
 pub(crate) mod world_render;
 
+use std::collections::VecDeque;
 use crate::top_level_logic::logic_delegate;
 use crate::top_level_ui::ui_delegate;
 use crate::world_render::init_shader;
+use crossbeam_channel::{Receiver, Sender};
 use eframe::emath::vec2;
 use eframe::epaint::text::{FontData, FontDefinitions};
 use eframe::epaint::{Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke};
@@ -18,6 +20,7 @@ use egui::{
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
 use program_core::app_data::AppData;
 use program_core::asset_path;
+use program_core::commands::{Command, Event};
 use std::sync::Arc;
 
 pub const ICON: &'static [u8] = include_bytes!(asset_path!("/app_icon/256x256.png"));
@@ -125,7 +128,7 @@ fn apply_dark(style: &mut egui::Style) {
     }
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, colors::GRID); // separators
 
-    v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+    v.widgets.inactive.weak_bg_fill = colors::DARKEST_BLUE;
     v.widgets.hovered.weak_bg_fill = colors::LIGHT_BLUE;
     v.widgets.active.weak_bg_fill = colors::SELECTED;
     v.widgets.open.weak_bg_fill = colors::DARK_BLUE; // open menus
@@ -186,11 +189,20 @@ fn fonts() -> FontDefinitions {
 pub struct EditorApp {
     app_data: AppData,
 
+    command_tx: Sender<Command>,
+    event_rx: Receiver<Event>,
+    
+    error_queue: VecDeque<anyhow::Error>,
     welcome_bg_texture_handle: TextureHandle,
 }
 
 impl EditorApp {
-    pub fn new(cc: &CreationContext, app_data: AppData) -> Self {
+    pub fn new(
+        cc: &CreationContext, 
+        app_data: AppData,
+        command_tx: Sender<Command>,
+        event_rx: Receiver<Event>,
+    ) -> Self {
         let img = image::load_from_memory(include_bytes!(asset_path!("showcase-ultica.png")))
             .expect("Failed to decode embedded image")
             .to_rgba8();
@@ -203,6 +215,9 @@ impl EditorApp {
 
         Self {
             app_data,
+            command_tx,
+            event_rx,
+            error_queue: Default::default(),
             welcome_bg_texture_handle: bg_texture,
         }
     }
@@ -211,7 +226,7 @@ impl EditorApp {
 impl eframe::App for EditorApp {
     fn logic(&mut self, ctx: &Context, frame: &mut Frame) {
         // Delegate function in program_ui
-        logic_delegate(&mut self.app_data, ctx, frame);
+        logic_delegate(self, ctx);
     }
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut Frame) {

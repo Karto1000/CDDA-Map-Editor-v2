@@ -19,6 +19,7 @@ egui.workspace = true
 env_logger.workspace = true
 dotenv.workspace = true
 lazy_static.workspace = true
+crossbeam-channel.workspace = true
 
 [[bin]]
 name = "cdda-map-editor"
