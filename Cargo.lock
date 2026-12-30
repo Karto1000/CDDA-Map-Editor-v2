@@ -3450,6 +3450,7 @@ dependencies = [
  "cdda_lib",
  "cdda_macros",
  "comfy-bounded-ints",
+ "crossbeam-channel",
  "derive_more",
  "downcast-rs 2.0.2",
  "dyn-clone",

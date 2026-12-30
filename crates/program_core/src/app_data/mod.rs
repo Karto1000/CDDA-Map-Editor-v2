@@ -5,14 +5,13 @@ use crate::app_data::keybinds::{Keybind, KeybindAction};
 use crate::cdda_data::store::CDDAData;
 use crate::project::{LoadedProjects, ProjectName};
 use serde::{Deserialize, Serialize};
-use serde_with::DeserializeFromStr;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use strum_macros::EnumString;
 use thiserror::Error;
 
 pub const DEFAULT_CDDA_DATA_JSON_PATH: &'static str = "data/json";
 pub const DEFAULT_Z_LEVEL: i32 = 0;
+pub const DEFAULT_TILESET: &str = "ASCII";
 pub type ZLevel = i32;
 
 /// Contains data that is saved to the `config.json` file in the Application Data folder

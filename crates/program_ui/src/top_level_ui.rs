@@ -5,6 +5,7 @@ use eframe::Frame;
 use eframe::emath::Align;
 use egui::{Id, Layout, Ui, emath};
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
+use log::info;
 use program_core::toast::ToastType;
 
 fn handle_toasts(ui_state: &mut UiState, toasts: &mut Toasts) {
@@ -18,7 +19,7 @@ fn handle_toasts(ui_state: &mut UiState, toasts: &mut Toasts) {
         toasts.add(
             Toast::new()
                 .kind(kind)
-                .options(ToastOptions::default().duration_in_seconds(2.))
+                .options(ToastOptions::default().duration_in_seconds(5.))
                 .text(message.message),
         );
     }
@@ -31,7 +32,7 @@ pub fn ui_delegate(ui_state: &mut UiState, ui: &mut Ui, frame: &mut Frame) {
 
     handle_toasts(ui_state, &mut toasts);
     top_bar::render_top_bar(ui, PROGRAM_NAME, ui_state, TopBarOptions::builder().build());
-    menu_bar::render_menu_bar(ui_state, ui, &mut toasts);
+    menu_bar::render_menu_bar(ui, ui_state, &mut toasts);
 
     if ui_state.should_show_welcome_window {
         viewports::welcome::show_welcome_window(ui_state, ui, frame);
@@ -56,4 +57,6 @@ pub fn ui_delegate(ui_state: &mut UiState, ui: &mut Ui, frame: &mut Frame) {
     toasts.show(ui);
 
     ui_state.per_frame_flags.reset();
+
+    ui.ctx().request_repaint();
 }

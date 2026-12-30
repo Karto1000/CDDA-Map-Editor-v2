@@ -38,7 +38,7 @@ impl Save<SavedData> for ConfigDataSaver {
         let serialized = serde_json::to_string_pretty(data)?;
         fs::write(self.path.join("config.json"), serialized)?;
 
-        log::info!("Saved program data to {}", self.path.display());
+        info!("Saved program data to {}", self.path.display());
         Ok(())
     }
 }
@@ -65,7 +65,7 @@ impl ProgramDataLoader {
         };
 
         let program = serde_json::from_str(&data)?;
-        log::info!("Loaded program data from {}", file.display());
+        info!("Loaded program data from {}", file.display());
 
         Ok(program)
     }

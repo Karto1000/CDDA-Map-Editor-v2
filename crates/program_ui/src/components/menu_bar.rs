@@ -1,18 +1,21 @@
 use crate::colors::DARK_BLUE;
 use crate::components::toggle_button::add_toggle_button;
-use crate::{colors, show_not_implemented_toast, UiState, TRANSPARENT_SPACER_IMAGE};
+use crate::{TRANSPARENT_SPACER_IMAGE, UiState, colors, show_not_implemented_toast};
 use eframe::emath::Align;
 use eframe::epaint::Margin;
 use egui::menu::{MenuButton, SubMenuButton};
 use egui::{Button, Image, Layout, OpenUrl, RichText, Ui, include_image};
 use egui_i18n::tr;
 use egui_toast::Toasts;
-use program_core::app_data::AppData;
+use program_core::app_data::DEFAULT_TILESET;
 use program_core::asset_path;
+use program_core::commands::{Command, send_command};
 
 const MENU_BAR_HEIGHT: f32 = 24.;
 const MENU_BUTTON_SIZE: egui::Vec2 = egui::vec2(30., MENU_BAR_HEIGHT);
 const EDITOR_GITHUB_URL: &'static str = "https://github.com/Karto1000/CDDA-Map-Editor-v2";
+const EDITOR_REPORT_ISSUES_URL: &'static str =
+    "https://github.com/Karto1000/CDDA-Map-Editor-v2/issues";
 const CDDA_GITHUB_URL: &'static str = "https://github.com/CleverRaven/Cataclysm-DDA";
 
 fn add_menu_button<R>(ui: &mut Ui, name: impl Into<String>, content: impl FnOnce(&mut Ui) -> R) {
@@ -130,6 +133,16 @@ fn file_menu(ui: &mut Ui, toasts: &mut Toasts) {
         }
 
         add_blue_separator(ui);
+
+        let settings_button =
+            Button::image_and_text(TRANSPARENT_SPACER_IMAGE, tr!("menu.file.settings.name"));
+        if ui
+            .add(settings_button)
+            .on_hover_text(tr!("menu.file.settings.tooltip"))
+            .clicked()
+        {
+            show_not_implemented_toast(toasts);
+        }
 
         let exit_button =
             Button::image_and_text(TRANSPARENT_SPACER_IMAGE, tr!("menu.file.exit.name"));
@@ -265,12 +278,32 @@ fn view_menu(ui: &mut Ui, ui_state: &mut UiState, toasts: &mut Toasts) {
         add_blue_separator(ui);
 
         add_sub_menu_button(ui, tr!("menu.view.tileset.name"), |ui| {
-            let default_tileset_button = Button::new(tr!("menu.view.tileset.default.name"));
+            let default_tileset_button = Button::new(tr!("menu.view.tileset.default.name"))
+                .selected(&ui_state.selected_tileset == DEFAULT_TILESET);
             if ui.add(default_tileset_button).clicked() {
-                show_not_implemented_toast(toasts);
+                ui_state.selected_tileset = DEFAULT_TILESET.to_string();
+                send_command(
+                    &ui_state.command_tx,
+                    Command::SelectTileset(DEFAULT_TILESET.to_string()),
+                );
             }
 
-            // TODO: Display all tileset and make them clickable
+            if ui_state.selectable_tilesets.len() > 0 {
+                add_blue_separator(ui);
+            }
+
+            for tileset in ui_state.selectable_tilesets.iter() {
+                if ui
+                    .add(Button::new(tileset).selected(&ui_state.selected_tileset == tileset))
+                    .clicked()
+                {
+                    ui_state.selected_tileset = tileset.to_string();
+                    send_command(
+                        &ui_state.command_tx,
+                        Command::SelectTileset(tileset.clone()),
+                    );
+                }
+            }
 
             add_blue_separator(ui);
 
@@ -296,6 +329,17 @@ fn help_menu(ui: &mut Ui, toasts: &mut Toasts) {
             ui.ctx().open_url(OpenUrl::same_tab(EDITOR_GITHUB_URL));
         };
 
+        let report_bug_button =
+            Button::image_and_text(TRANSPARENT_SPACER_IMAGE, tr!("menu.help.report_bug.name"));
+        if ui
+            .add(report_bug_button)
+            .on_hover_text(tr!("menu.help.report_bug.tooltip"))
+            .clicked()
+        {
+            ui.ctx()
+                .open_url(OpenUrl::same_tab(EDITOR_REPORT_ISSUES_URL));
+        };
+
         let cdda_github_button =
             Button::image_and_text(TRANSPARENT_SPACER_IMAGE, tr!("menu.help.cdda.name"));
         if ui
@@ -316,7 +360,7 @@ fn help_menu(ui: &mut Ui, toasts: &mut Toasts) {
     });
 }
 
-pub fn render_menu_bar(ui_state: &mut UiState, ui: &mut Ui, toasts: &mut Toasts) {
+pub fn render_menu_bar(ui: &mut Ui, ui_state: &mut UiState, toasts: &mut Toasts) {
     let menu_bar_frame = egui::Frame::side_top_panel(&ui.style())
         .inner_margin(Margin::symmetric(4, 0))
         .fill(colors::DARKER);

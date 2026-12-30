@@ -5,7 +5,8 @@ use crate::viewports::AppViewport;
 use eframe::Frame;
 use egui::{CentralPanel, Image, Margin, Rect, RichText, Ui, ViewportCommand, pos2};
 use egui_i18n::tr;
-use program_core::commands::Command;
+use program_core::app_data::DEFAULT_TILESET;
+use program_core::commands::{Command, send_command};
 use rfd::FileDialog;
 
 pub fn show_welcome_window(ui_state: &mut UiState, ui: &mut Ui, frame: &mut Frame) {
@@ -51,21 +52,48 @@ pub fn show_welcome_window(ui_state: &mut UiState, ui: &mut Ui, frame: &mut Fram
                         ui.heading(RichText::new(tr!("window.welcome.content.title")).size(32.));
                         ui.label(RichText::new(tr!("window.welcome.content.1")));
                         ui.label(tr!("window.welcome.content.2"));
-                        ui.label(tr!("window.welcome.content.3"));
 
                         if ui
                             .button(tr!("window.welcome.content.select_install_directory"))
                             .clicked()
                         {
                             if let Some(chosen) = FileDialog::new().pick_folder() {
-                                ui_state
-                                    .command_tx
-                                    .send(Command::LoadCDDAData(chosen.clone()))
-                                    .expect("Not Possible");
+                                send_command(
+                                    &ui_state.command_tx,
+                                    Command::LoadCDDAData(chosen.clone()),
+                                );
                             }
                         }
 
                         if ui_state.cdda_data_loaded {
+                            ui.label(tr!("window.welcome.content.3"));
+
+                            let response = egui::ComboBox::from_label("Select Tileset")
+                                .selected_text(ui_state.selected_tileset.clone())
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(
+                                        &mut ui_state.selected_tileset,
+                                        DEFAULT_TILESET.to_string(),
+                                        DEFAULT_TILESET,
+                                    );
+
+                                    for tileset in &ui_state.selectable_tilesets {
+                                        ui.selectable_value(
+                                            &mut ui_state.selected_tileset,
+                                            tileset.clone(),
+                                            tileset.clone(),
+                                        );
+                                    }
+                                })
+                                .response;
+
+                            if response.changed() {
+                                send_command(
+                                    &ui_state.command_tx,
+                                    Command::SelectTileset(ui_state.selected_tileset.clone()),
+                                );
+                            }
+
                             ui.label(tr!("window.welcome.content.4"));
                             ui.label(tr!("window.welcome.content.5"));
                         }

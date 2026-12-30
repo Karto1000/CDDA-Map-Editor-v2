@@ -1,6 +1,5 @@
 use crate::UiState;
 use egui::Context;
-use log::info;
 use program_core::commands::Event;
 
 pub(crate) fn handle_window_resize(ctx: &Context) {
@@ -58,9 +57,9 @@ pub(crate) fn handle_window_resize(ctx: &Context) {
     }
 }
 
-fn process_events(ui_state: &mut UiState) {
-    match ui_state.event_rx.try_recv() {
-        Ok(e) => match e {
+fn process_events(ui_state: &mut UiState, ctx: &Context) {
+    while let Ok(e) = ui_state.event_rx.try_recv() {
+        match e {
             Event::CDDADataLoaded => {
                 ui_state.cdda_data_loaded = true;
             },
@@ -70,12 +69,17 @@ fn process_events(ui_state: &mut UiState) {
             Event::HideWelcomeWindow => {
                 ui_state.should_show_welcome_window = false;
             },
-        },
-        Err(_) => {},
+            Event::TilesetsLoaded(selectable_tilesets) => {
+                ui_state.selectable_tilesets = selectable_tilesets;
+            },
+            Event::SelectedTilesetChanged(t) => {
+                ui_state.selected_tileset = t;
+            }
+        };
     }
 }
 
 pub fn logic_delegate(ui_state: &mut UiState, ctx: &Context) {
     handle_window_resize(ctx);
-    process_events(ui_state);
+    process_events(ui_state, ctx);
 }

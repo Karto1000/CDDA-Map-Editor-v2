@@ -82,7 +82,7 @@ fn default_on_close_click(_: &mut UiState, ui: &mut Ui, options: &TopBarOptions)
     ui.send_viewport_cmd(egui::ViewportCommand::Close);
 }
 
-pub fn render_top_bar<'a>(ui: &mut Ui, title: impl Into<String>, ui_state: &mut UiState, options: TopBarOptions) {
+pub fn render_top_bar(ui: &mut Ui, title: impl Into<String>, ui_state: &mut UiState, options: TopBarOptions) {
     // We want to hide the title bar on linux when we go fullscreen
     #[cfg(target_os = "linux")]
     {

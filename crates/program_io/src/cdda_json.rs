@@ -22,11 +22,11 @@ use program_core::map::overmap::{
 };
 use program_core::palette::{CDDAPalette, CDDAPaletteIntermediate};
 use std::collections::HashMap;
-use std::fs;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::thread::spawn;
+use std::{fs, io};
 use walkdir::WalkDir;
 
 pub fn parse_json_entries(path: &Path) -> Result<Vec<CDDAJsonEntry>, Error> {
@@ -522,6 +522,27 @@ pub fn load_cdda_json_data(
     };
 
     data_loader.load()
+}
+
+pub fn get_selectable_tilesets(cdda_dir: &PathBuf) -> io::Result<Vec<String>> {
+    let mut tilesets = Vec::new();
+
+    for entry in fs::read_dir(cdda_dir.join("gfx"))? {
+        let entry = entry?;
+
+        if entry.file_type()?.is_dir() {
+            let filename = match entry.file_name().into_string() {
+                Ok(n) => n,
+                Err(s) => {
+                    warn!("Could not convert OsStr {:?} to String", s);
+                    continue;
+                },
+            };
+            tilesets.push(filename);
+        }
+    }
+
+    Ok(tilesets)
 }
 
 pub fn get_saved_editor_data() -> Result<SavedData, Error> {

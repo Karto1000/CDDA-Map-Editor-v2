@@ -34,7 +34,8 @@ fn main() -> Result<eframe::Result, anyhow::Error> {
                 ui_state.set_should_show_welcome_window(false);
             }
 
-            let _ = spawn(move || main_logic_thread::start(saved_data, command_rx, event_tx));
+            let ctx = cc.egui_ctx.clone();
+            let _ = spawn(move || main_logic_thread::start(saved_data, command_rx, event_tx, ctx));
 
             program_ui::init(cc);
 

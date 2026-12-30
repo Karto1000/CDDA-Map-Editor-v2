@@ -17,6 +17,7 @@ use egui::{
     include_image,
 };
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
+use program_core::app_data::DEFAULT_TILESET;
 use program_core::asset_path;
 use program_core::commands::{Command, Event};
 use program_core::toast::ToastMessage;
@@ -189,12 +190,10 @@ fn fonts() -> FontDefinitions {
 /// Flags that are reset every frame
 /// Used to set some state in logic to be later displayed in the ui
 #[derive(Debug, Default)]
-struct PerFrameFlags {
-}
+struct PerFrameFlags {}
 
 impl PerFrameFlags {
-    pub fn reset(&mut self) {
-    }
+    pub fn reset(&mut self) {}
 }
 
 pub struct UiState {
@@ -202,6 +201,9 @@ pub struct UiState {
     should_show_welcome_window: bool,
     is_grid_visible: bool,
     per_frame_flags: PerFrameFlags,
+
+    selectable_tilesets: Vec<String>,
+    selected_tileset: String,
 
     command_tx: Sender<Command>,
     event_rx: Receiver<Event>,
@@ -227,6 +229,7 @@ impl UiState {
                 .load_texture("showcase-ultica", color_image, TextureOptions::default());
 
         Self {
+            selectable_tilesets: Vec::new(),
             should_show_welcome_window: true,
             cdda_data_loaded: false,
             command_tx,
@@ -235,6 +238,7 @@ impl UiState {
             welcome_bg_texture_handle: bg_texture,
             is_grid_visible: true,
             per_frame_flags: PerFrameFlags::default(),
+            selected_tileset: DEFAULT_TILESET.to_string(),
         }
     }
 

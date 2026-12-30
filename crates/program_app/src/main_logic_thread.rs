@@ -1,19 +1,23 @@
 use crossbeam_channel::{Receiver, Sender};
-use log::{info, warn};
+use log::{error, info, warn};
 use program_core::__tileset::legacy_tileset::fallback::get_fallback_tilesheet;
-use program_core::app_data::{AppData, SavedData};
+use program_core::app_data::{AppData, DEFAULT_TILESET, SavedData};
 use program_core::commands::{Command, Event};
 use program_core::project::ProjectType;
 use program_core::toast::ToastMessage;
-use program_io::cdda_json::{CDDADataLoader, load_cdda_json_data};
-use program_io::format::Load;
+use program_io::cdda_json::{get_selectable_tilesets, load_cdda_json_data};
 use program_io::project_file::load_projects;
 use program_io::saved_data::try_save_config;
+
+fn send_event(tx: &Sender<Event>, event: Event) {
+    tx.send(event).expect("Not Possible");
+}
 
 pub fn start(
     saved_data: SavedData,
     command_rx: Receiver<Command>,
     event_tx: Sender<Event>,
+    ctx: egui::Context,
 ) -> Result<(), anyhow::Error> {
     info!("Loading openable projects");
     let loaded_projects = load_projects(&saved_data);
@@ -29,30 +33,20 @@ pub fn start(
         saved_data,
     };
 
-    try_load_cdda_data(&mut app_data, Sender::clone(&event_tx));
-
+    try_load_cdda_data(&mut app_data, &event_tx);
     try_load_projects(&mut app_data);
 
     while let Ok(command) = command_rx.recv() {
         match command {
             Command::LoadCDDAData(path) => {
-                let mut loader = CDDADataLoader::new(path.clone());
-                let data = match loader.load() {
-                    Ok(d) => d,
-                    Err(e) => {
-                        event_tx
-                            .send(Event::ShowToast(ToastMessage::error(e.to_string())))
-                            .expect("Not Possible");
-                        continue;
-                    },
-                };
-
-                app_data.cdda_data = Some(data);
                 app_data.saved_data.config.cdda_path = Some(path);
-
-                event_tx.send(Event::CDDADataLoaded).expect("Not Possible");
-
+                try_load_cdda_data(&mut app_data, &event_tx);
                 try_save_config(&app_data);
+            },
+            Command::SelectTileset(t) => {
+                app_data.saved_data.config.selected_tileset = Some(t.clone());
+                try_save_config(&app_data);
+                send_event(&event_tx, Event::SelectedTilesetChanged(t));
             },
         }
     }
@@ -117,18 +111,38 @@ fn try_load_projects(app_data: &mut AppData) {
     }
 }
 
-fn try_load_cdda_data(app_data: &mut AppData, event_tx: Sender<Event>) {
+fn try_load_cdda_data(app_data: &mut AppData, event_tx: &Sender<Event>) {
     match &app_data.saved_data.config.cdda_path {
         None => {
             info!("No CDDA path set, skipping loading CDDA Json Data");
         },
         Some(cdda_path) => {
             info!("trying to load CDDA Json Data");
-            event_tx
-                .send(Event::ShowToast(ToastMessage::info(
-                    "Reading CDDA Json Data",
-                )))
-                .expect("Not Possible");
+            send_event(
+                event_tx,
+                Event::ShowToast(ToastMessage::info("Reading CDDA Json Data")),
+            );
+
+            info!("Loading tilesets from the gfx folder");
+            let tilesets = get_selectable_tilesets(cdda_path).unwrap_or_else(|e| {
+                error!("{}", e);
+                Vec::new()
+            });
+            send_event(event_tx, Event::TilesetsLoaded(tilesets.clone()));
+            send_event(
+                event_tx,
+                Event::SelectedTilesetChanged(
+                    app_data
+                        .saved_data
+                        .config
+                        .selected_tileset
+                        .clone()
+                        .unwrap_or(DEFAULT_TILESET.to_string()),
+                ),
+            );
+
+            app_data.saved_data.available_tilesets = Some(tilesets.clone());
+
             match load_cdda_json_data(cdda_path, &app_data.saved_data.config.json_data_path) {
                 Ok(cdda_json_data) => {
                     // let mut cdda_watcher_handle_lock =
@@ -148,21 +162,20 @@ fn try_load_cdda_data(app_data: &mut AppData, event_tx: Sender<Event>) {
                     // cdda_watcher_handle_lock.replace(watcher);
 
                     info!("Successfully loaded CDDA json data");
-                    event_tx.send(Event::CDDADataLoaded).expect("Not Possible");
-                    event_tx
-                        .send(Event::ShowToast(ToastMessage::success(
-                            "CDDA Data successfully loaded",
-                        )))
-                        .expect("Not Possible");
+                    send_event(event_tx, Event::CDDADataLoaded);
+                    send_event(
+                        event_tx,
+                        Event::ShowToast(ToastMessage::success("CDDA Data successfully loaded")),
+                    );
+
                     app_data.cdda_data = Some(cdda_json_data);
                 },
                 Err(e) => {
                     warn!("Failed to load json data {}", e);
-                    event_tx
-                        .send(Event::ShowToast(ToastMessage::error(
-                            "Failed to read CDDA Json Data",
-                        )))
-                        .expect("Not Possible");
+                    send_event(
+                        event_tx,
+                        Event::ShowToast(ToastMessage::error("Failed to read CDDA Json Data")),
+                    );
                 },
             };
         },
