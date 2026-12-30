@@ -1,4 +1,4 @@
-use crate::format::{Load, LoadError};
+use crate::format::{Load, FormatError};
 use cdda_lib::types::CDDAIdentifier;
 use glam::UVec2;
 use log::warn;
@@ -39,7 +39,7 @@ pub struct MapDataImporter {
 }
 
 impl Load<HashMap<CDDAIdentifier, MapGen>> for MapDataImporter {
-    fn load(&mut self) -> Result<HashMap<CDDAIdentifier, MapGen>, LoadError> {
+    fn load(&mut self) -> Result<HashMap<CDDAIdentifier, MapGen>, FormatError> {
         let mut found_map_datas: HashMap<CDDAIdentifier, MapGen> = HashMap::new();
 
         for path in self.paths.iter() {
@@ -184,9 +184,9 @@ pub enum SingleMapDataImporterError {
     InvalidMapData(CDDAIdentifier, serde_json::Error),
 }
 
-impl Into<LoadError> for SingleMapDataImporterError {
-    fn into(self) -> LoadError {
-        LoadError::Other(self.into())
+impl Into<FormatError> for SingleMapDataImporterError {
+    fn into(self) -> FormatError {
+        FormatError::Other(self.into())
     }
 }
 
@@ -196,7 +196,7 @@ pub struct SingleMapDataImporter {
 }
 
 impl Load<Overmap> for SingleMapDataImporter {
-    fn load(&mut self) -> Result<Overmap, LoadError> {
+    fn load(&mut self) -> Result<Overmap, FormatError> {
         for path in &self.paths {
             let mut file = File::open(path)?;
 
@@ -343,9 +343,9 @@ pub enum OvermapSpecialImporterError {
     ImportError(#[from] MapDataImporterError),
 }
 
-impl Into<LoadError> for OvermapSpecialImporterError {
-    fn into(self) -> LoadError {
-        LoadError::Other(self.into())
+impl Into<FormatError> for OvermapSpecialImporterError {
+    fn into(self) -> FormatError {
+        FormatError::Other(self.into())
     }
 }
 
@@ -356,7 +356,7 @@ pub struct OvermapSpecialImporter {
 }
 
 impl Load<HashMap<ZLevel, Overmap>> for OvermapSpecialImporter {
-    fn load(&mut self) -> Result<HashMap<ZLevel, Overmap>, LoadError> {
+    fn load(&mut self) -> Result<HashMap<ZLevel, Overmap>, FormatError> {
         let mut aggregated_map_data: HashMap<ZLevel, Overmap> = HashMap::new();
 
         for path in &self.overmap_special_paths {
@@ -379,7 +379,7 @@ impl Load<HashMap<ZLevel, Overmap>> for OvermapSpecialImporter {
                     None
                 })
             })
-            .ok_or(LoadError::Other(
+            .ok_or(FormatError::Other(
                 OvermapSpecialImporterError::NoOvermapSpecialFound(self.om_special_id.0.clone())
                     .into(),
             ))?;

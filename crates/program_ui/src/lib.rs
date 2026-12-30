@@ -18,10 +18,11 @@ use egui::{
 };
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
 use log::{error, info, warn};
-use program_core::app_data::{DEFAULT_TILESET, SavedData};
+use program_core::__tileset::data::FALLBACK_TILE_MAPPING;
+use program_core::app_data::{DEFAULT_TILESET, SavedData, SelectableTileset};
 use program_core::asset_path;
 use program_core::commands::{Command, Event};
-use program_core::tileset::fallback::get_fallback_tileset;
+use program_core::tileset::fallback::{FALLBACK_TILESET, get_fallback_tileset};
 use program_core::tileset::tile_config::TILE_CONFIG_FILE_NAME;
 use program_core::tileset::tilesheet::Tileset;
 use program_core::toast::ToastMessage;
@@ -242,9 +243,7 @@ pub struct UiState {
     per_frame_flags: PerFrameFlags,
 
     selectable_tilesets: Vec<String>,
-    selected_tileset: String,
-    fallback_tileset: Tileset,
-    loaded_tileset: Option<Tileset>,
+    loaded_tileset: Arc<Tileset>,
 
     command_tx: Sender<Command>,
     event_rx: Receiver<Event>,
@@ -271,43 +270,6 @@ impl UiState {
             cc.egui_ctx
                 .load_texture("showcase-ultica", color_image, TextureOptions::default());
 
-        info!("Getting fallback tileset");
-        let fallback_tileset = get_fallback_tileset();
-
-        let tileset: Option<Tileset> = match &saved_data.config.selected_tileset {
-            Some(t) => match &saved_data.config.cdda_path {
-                Some(p) => {
-                    let path = p.join("gfx").join(t).join(TILE_CONFIG_FILE_NAME);
-
-                    match File::open(path.clone()) {
-                        Ok(mut f) => {
-                            info!("Getting selected tileset");
-                            let mut reader = TileConfigReader::new(&mut f);
-                            let tile_config = reader.load().unwrap();
-                            Some(Tileset::new(t, tile_config))
-                        },
-                        Err(e) => {
-                            error!(
-                                "Failed to open {} file at {} due to error: {}",
-                                TILE_CONFIG_FILE_NAME,
-                                path.display(),
-                                e
-                            );
-                            None
-                        },
-                    }
-                },
-                None => {
-                    warn!(
-                        "`selected_tileset` cannot be set without the `cdda_path` also being set; Setting the selected tileset to default"
-                    );
-                    saved_data.config.selected_tileset = None;
-                    None
-                },
-            },
-            None => None,
-        };
-
         Self {
             selectable_tilesets: Vec::new(),
             should_show_welcome_window: true,
@@ -319,9 +281,7 @@ impl UiState {
             welcome_bg_texture_handle: bg_texture,
             is_grid_visible: true,
             per_frame_flags: PerFrameFlags::default(),
-            selected_tileset: DEFAULT_TILESET.to_string(),
-            fallback_tileset,
-            loaded_tileset: tileset,
+            loaded_tileset: Arc::clone(&*FALLBACK_TILESET),
         }
     }
 

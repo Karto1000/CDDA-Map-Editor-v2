@@ -1,11 +1,11 @@
 pub mod keybinds;
 
-use crate::__tileset::legacy_tileset::Tilesheet;
 use crate::app_data::keybinds::{Keybind, KeybindAction};
 use crate::cdda_data::store::CDDAData;
 use crate::project::{LoadedProjects, ProjectName};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::fmt::{Display, Formatter};
 use std::path::PathBuf;
 use thiserror::Error;
 
@@ -13,6 +13,22 @@ pub const DEFAULT_CDDA_DATA_JSON_PATH: &'static str = "data/json";
 pub const DEFAULT_Z_LEVEL: i32 = 0;
 pub const DEFAULT_TILESET: &str = "ASCII";
 pub type ZLevel = i32;
+
+#[derive(Debug, Default, Eq, PartialEq, Serialize, Deserialize, Clone)]
+pub enum SelectableTileset {
+    #[default]
+    Ascii,
+    Other(String),
+}
+
+impl Display for SelectableTileset {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SelectableTileset::Ascii => f.write_str("ASCII"),
+            SelectableTileset::Other(s) => f.write_str(s),
+        }
+    }
+}
 
 /// Contains data that is saved to the `config.json` file in the Application Data folder
 #[derive(Debug, Serialize, Deserialize)]
@@ -22,8 +38,6 @@ pub struct SavedData {
     pub recent_projects: HashMap<ProjectName, PathBuf>,
     pub openable_projects: HashMap<ProjectName, PathBuf>,
     pub opened_project: Option<ProjectName>,
-
-    pub available_tilesets: Option<Vec<String>>,
 }
 
 impl Default for SavedData {
@@ -33,7 +47,6 @@ impl Default for SavedData {
             recent_projects: Default::default(),
             openable_projects: Default::default(),
             opened_project: None,
-            available_tilesets: None,
         }
     }
 }
@@ -52,7 +65,9 @@ impl SavedData {
 #[derive(Default)]
 pub struct AppData {
     pub cdda_data: Option<CDDAData>,
+
     pub loaded_projects: LoadedProjects,
+    pub available_tilesets: Option<Vec<String>>,
 
     pub saved_data: SavedData,
 }
@@ -62,36 +77,27 @@ pub struct ProgramConfig {
     pub cdda_path: Option<PathBuf>,
     pub json_data_path: PathBuf,
     pub config_path: PathBuf,
-    pub selected_tileset: Option<String>,
+    pub selected_tileset: SelectableTileset,
     pub keybinds: HashSet<Keybind>,
     pub is_grid_visible: bool,
 }
 
 #[derive(Debug, Serialize, Error)]
-pub enum CDDAPathError {
+pub enum MissingCDDAPath {
     #[error("There was no CDDA path that was set")]
     NoCDDAPathSet,
 }
 
-#[derive(Debug, Serialize, Error)]
-pub enum SelectedTilesetError {
-    #[error("No Tileset was selected")]
-    NoTilesetSelected,
-}
-
 impl ProgramConfig {
-    pub fn get_cdda_path(&self) -> Result<PathBuf, CDDAPathError> {
+    pub fn get_cdda_path(&self) -> Result<PathBuf, MissingCDDAPath> {
         self.cdda_path
             .as_ref()
-            .ok_or(CDDAPathError::NoCDDAPathSet)
+            .ok_or(MissingCDDAPath::NoCDDAPathSet)
             .map(Clone::clone)
     }
 
-    pub fn get_selected_tileset(&self) -> Result<String, SelectedTilesetError> {
-        self.selected_tileset
-            .as_ref()
-            .ok_or(SelectedTilesetError::NoTilesetSelected)
-            .map(Clone::clone)
+    pub fn get_selected_tileset(&self) -> &SelectableTileset {
+        &self.selected_tileset
     }
 }
 
@@ -100,7 +106,7 @@ impl Default for ProgramConfig {
         Self {
             cdda_path: None,
             config_path: Default::default(),
-            selected_tileset: None,
+            selected_tileset: SelectableTileset::Ascii,
             json_data_path: DEFAULT_CDDA_DATA_JSON_PATH.into(),
             keybinds: HashSet::from_iter(vec![
                 Keybind::with_ctrl("n").action(KeybindAction::NewProject),

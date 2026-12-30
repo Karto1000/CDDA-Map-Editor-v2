@@ -4,11 +4,11 @@ use crate::{TRANSPARENT_SPACER_IMAGE, UiState, colors, show_not_implemented_toas
 use eframe::emath::Align;
 use eframe::epaint::Margin;
 use egui::menu::{MenuButton, SubMenuButton};
-use egui::{include_image, Button, FontSelection, Image, IntoAtoms, Layout, OpenUrl, RichText, Ui};
 use egui::text::LayoutJob;
+use egui::{Button, FontSelection, Image, IntoAtoms, Layout, OpenUrl, RichText, Ui, include_image};
 use egui_i18n::tr;
 use egui_toast::Toasts;
-use program_core::app_data::DEFAULT_TILESET;
+use program_core::app_data::{DEFAULT_TILESET, SelectableTileset};
 use program_core::asset_path;
 use program_core::commands::{Command, send_command};
 
@@ -73,7 +73,7 @@ fn add_sub_menu_button(ui: &mut Ui, name: impl Into<String>, content: impl FnOnc
 }
 
 fn file_menu(ui: &mut Ui, toasts: &mut Toasts) {
-    let title = underline_first_char(ui,tr!("menu.file.name"));
+    let title = underline_first_char(ui, tr!("menu.file.name"));
     add_menu_button(ui, title, |ui| {
         // TODO: Use a shortcuts map here instead of hardcoding everything
         let new_button =
@@ -312,12 +312,11 @@ fn view_menu(ui: &mut Ui, ui_state: &mut UiState, toasts: &mut Toasts) {
 
         add_sub_menu_button(ui, tr!("menu.view.tileset.name"), |ui| {
             let default_tileset_button = Button::new(tr!("menu.view.tileset.default.name"))
-                .selected(&ui_state.selected_tileset == DEFAULT_TILESET);
+                .selected(ui_state.loaded_tileset.get_name() == &SelectableTileset::Ascii);
             if ui.add(default_tileset_button).clicked() {
-                ui_state.selected_tileset = DEFAULT_TILESET.to_string();
                 send_command(
                     &ui_state.command_tx,
-                    Command::SelectTileset(DEFAULT_TILESET.to_string()),
+                    Command::SelectTileset(SelectableTileset::Ascii),
                 );
             }
 
@@ -327,13 +326,15 @@ fn view_menu(ui: &mut Ui, ui_state: &mut UiState, toasts: &mut Toasts) {
 
             for tileset in ui_state.selectable_tilesets.iter() {
                 if ui
-                    .add(Button::new(tileset).selected(&ui_state.selected_tileset == tileset))
+                    .add(Button::new(tileset).selected(
+                        ui_state.loaded_tileset.get_name()
+                            == &SelectableTileset::Other(tileset.clone()),
+                    ))
                     .clicked()
                 {
-                    ui_state.selected_tileset = tileset.to_string();
                     send_command(
                         &ui_state.command_tx,
-                        Command::SelectTileset(tileset.clone()),
+                        Command::SelectTileset(SelectableTileset::Other(tileset.clone())),
                     );
                 }
             }

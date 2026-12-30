@@ -1,10 +1,5 @@
-//! Project save / load, with a versioned envelope.
-//!
-//! `ProjectLoader` used to deserialize a bare `Project`; project files now
-//! carry a version so the format can evolve (see [`migrate`]). Legacy files
-//! without an envelope are still accepted.
-use crate::format::LoadError::Other;
-use crate::format::{Load, LoadError, Save, SaveError};
+use crate::format::FormatError::Other;
+use crate::format::{Load, Save, FormatError};
 use crate::importer::{OvermapSpecialImporter, SingleMapDataImporter};
 use anyhow::{Error, anyhow};
 use cdda_lib::types::CDDAIdentifier;
@@ -62,7 +57,7 @@ pub struct ProjectSaver {
 }
 
 impl Save<Project> for ProjectSaver {
-    fn save(&self, data: &Project) -> Result<(), SaveError> {
+    fn save(&self, data: &Project) -> Result<(), FormatError> {
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -85,7 +80,7 @@ pub struct ProjectLoader {
 }
 
 impl Load<Project> for ProjectLoader {
-    fn load(&mut self) -> Result<Project, LoadError> {
+    fn load(&mut self) -> Result<Project, FormatError> {
         let data = match fs::read_to_string(&self.path) {
             Ok(data) => data,
             Err(_) => {

@@ -1,4 +1,4 @@
-use crate::format::{Load, LoadError};
+use crate::format::{Load, FormatError};
 use crate::saved_data::ProgramDataLoader;
 use anyhow::{Error, anyhow};
 use cdda_lib::types::{CDDAIdentifier, ImportCDDAObject, MeabyVec};
@@ -377,7 +377,7 @@ impl CDDADataLoader {
 }
 
 impl Load<CDDAData> for CDDADataLoader {
-    fn load(&mut self) -> Result<CDDAData, LoadError> {
+    fn load(&mut self) -> Result<CDDAData, FormatError> {
         let mut cdda_data = CDDAData::default();
         cdda_data.add_hardcoded_map_data();
 
@@ -455,11 +455,11 @@ impl Load<CDDAData> for CDDADataLoader {
 
         reader
             .join()
-            .map_err(|_| LoadError::Other(anyhow!("File reader thread panicked")))?;
+            .map_err(|_| FormatError::Other(anyhow!("File reader thread panicked")))?;
 
         let intermediate_data = consumer
             .join()
-            .map_err(|_| LoadError::Other(anyhow!("Data parser thread panicked")))?;
+            .map_err(|_| FormatError::Other(anyhow!("Data parser thread panicked")))?;
 
         debug!("Performing transformations on intermediate data");
         replace_data_in_cdda_data(&mut cdda_data, intermediate_data)?;
@@ -514,17 +514,17 @@ impl Load<CDDAData> for CDDADataLoader {
 }
 
 pub fn load_cdda_json_data(
-    cdda_path: impl Into<PathBuf>,
+    cdda_path: &Path,
     json_data_path: impl Into<PathBuf>,
-) -> Result<CDDAData, LoadError> {
+) -> Result<CDDAData, FormatError> {
     let mut data_loader = CDDADataLoader {
-        json_path: cdda_path.into().join(json_data_path.into()),
+        json_path: cdda_path.to_path_buf().join(json_data_path.into()),
     };
 
     data_loader.load()
 }
 
-pub fn get_selectable_tilesets(cdda_dir: &PathBuf) -> io::Result<Vec<String>> {
+pub fn get_selectable_tilesets(cdda_dir: &Path) -> io::Result<Vec<String>> {
     let mut tilesets = Vec::new();
 
     for entry in fs::read_dir(cdda_dir.join("gfx"))? {

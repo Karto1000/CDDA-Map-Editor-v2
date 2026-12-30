@@ -1,14 +1,22 @@
+use crate::app_data::SelectableTileset;
 use crate::asset_path;
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
-use derive_more::{Add, Deref, Div, From, Mul, Sub};
 use crate::tileset::tile_config::TileConfig;
 use crate::tileset::tilesheet::Tileset;
+use derive_more::{Add, Deref, Div, From, Mul, Sub};
+use log::info;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock};
 
 const FALLBACK_TILESHEET_CONFIG: &'static [u8] =
     include_bytes!(asset_path!("fallback_tileset/tile_config.json"));
 const FALLBACK_TILESHEET_IMAGE: &'static [u8] =
     include_bytes!(asset_path!("fallback_tileset/fallback.png"));
+
+pub static FALLBACK_TILESET: LazyLock<Arc<Tileset>> = LazyLock::new(|| {
+    info!("Getting fallback tileset");
+    Arc::new(get_fallback_tileset())
+});
 
 #[derive(Deref, Debug, Clone, Serialize, Deserialize, From, Copy, Add, Sub, Div, Mul)]
 pub struct FallbackSpriteIndex(pub u32);
@@ -116,5 +124,5 @@ fn get_fallback_config() -> TileConfig {
 
 pub fn get_fallback_tileset() -> Tileset {
     let config = get_fallback_config();
-    Tileset::new("fallback", config)
+    Tileset::new(SelectableTileset::Ascii, config)
 }

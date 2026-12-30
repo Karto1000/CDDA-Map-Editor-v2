@@ -1,3 +1,4 @@
+use crate::app_data::SelectableTileset;
 use crate::tileset::fallback::{FALLBACK_TILE_MAPPING, FallbackSpriteIndex};
 use crate::tileset::sprites::{FgBgIds, SingleSprite, Sprite};
 use crate::tileset::tile_config::{AdditionalTile, AdditionalTileId, TileConfig, TileEntry};
@@ -13,14 +14,14 @@ pub struct TilesheetCDDAId(pub CDDAIdentifier);
 
 #[derive(Debug, Default)]
 pub struct Tileset {
-    name: String,
+    name: SelectableTileset,
     tile_lookup: HashMap<TilesheetCDDAId, Sprite>,
     fallback_lookup: HashMap<String, FallbackSpriteIndex>,
     tile_config: TileConfig,
 }
 
 impl Tileset {
-    pub fn new(name: impl Into<String>, tile_config: TileConfig) -> Self {
+    pub fn new(name: SelectableTileset, tile_config: TileConfig) -> Self {
         let mut tile_lookup: HashMap<TilesheetCDDAId, Sprite> = HashMap::new();
         let mut fallback_lookup = HashMap::new();
 
@@ -66,8 +67,12 @@ impl Tileset {
             tile_lookup,
             tile_config,
             fallback_lookup,
-            name: name.into(),
+            name,
         }
+    }
+
+    pub fn get_name(&self) -> &SelectableTileset {
+        &self.name
     }
 
     fn get_sprite_from_additional_tiles(
@@ -116,7 +121,7 @@ impl Tileset {
                 .map(|ts| {
                     cdda_path
                         .join("gfx")
-                        .join(self.name.clone())
+                        .join(self.name.to_string().clone())
                         .join(ts.file.clone())
                 })
                 .collect(),

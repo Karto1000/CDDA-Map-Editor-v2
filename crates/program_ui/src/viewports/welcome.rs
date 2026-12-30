@@ -3,9 +3,9 @@ use crate::components::top_bar;
 use crate::top_level_logic::handle_window_resize;
 use crate::viewports::AppViewport;
 use eframe::Frame;
-use egui::{CentralPanel, Image, Margin, Rect, RichText, Ui, ViewportCommand, pos2};
+use egui::{Button, CentralPanel, Image, Margin, Rect, RichText, Ui, ViewportCommand, pos2};
 use egui_i18n::tr;
-use program_core::app_data::DEFAULT_TILESET;
+use program_core::app_data::SelectableTileset;
 use program_core::commands::{Command, send_command};
 use rfd::FileDialog;
 
@@ -69,30 +69,42 @@ pub fn show_welcome_window(ui_state: &mut UiState, ui: &mut Ui, frame: &mut Fram
                             ui.label(tr!("window.welcome.content.3"));
 
                             let response = egui::ComboBox::from_label("Select Tileset")
-                                .selected_text(ui_state.selected_tileset.clone())
+                                .selected_text(
+                                    ui_state.loaded_tileset.get_name().to_string().clone(),
+                                )
                                 .show_ui(ui, |ui| {
-                                    ui.selectable_value(
-                                        &mut ui_state.selected_tileset,
-                                        DEFAULT_TILESET.to_string(),
-                                        DEFAULT_TILESET,
-                                    );
+                                    if ui
+                                        .add(
+                                            Button::new(SelectableTileset::Ascii.to_string())
+                                                .selected(
+                                                    ui_state.loaded_tileset.get_name()
+                                                        == &SelectableTileset::Ascii,
+                                                ),
+                                        )
+                                        .clicked()
+                                    {
+                                        send_command(
+                                            &ui_state.command_tx,
+                                            Command::SelectTileset(SelectableTileset::Ascii),
+                                        );
+                                    }
 
                                     for tileset in &ui_state.selectable_tilesets {
-                                        ui.selectable_value(
-                                            &mut ui_state.selected_tileset,
-                                            tileset.clone(),
-                                            tileset.clone(),
-                                        );
+                                        let ts = SelectableTileset::Other(tileset.clone());
+                                        if ui
+                                            .add(Button::new(ts.to_string()).selected(
+                                                ui_state.loaded_tileset.get_name() == &ts,
+                                            ))
+                                            .clicked()
+                                        {
+                                            send_command(
+                                                &ui_state.command_tx,
+                                                Command::SelectTileset(ts),
+                                            );
+                                        }
                                     }
                                 })
                                 .response;
-
-                            if response.changed() {
-                                send_command(
-                                    &ui_state.command_tx,
-                                    Command::SelectTileset(ui_state.selected_tileset.clone()),
-                                );
-                            }
 
                             ui.label(tr!("window.welcome.content.4"));
                             ui.label(tr!("window.welcome.content.5"));

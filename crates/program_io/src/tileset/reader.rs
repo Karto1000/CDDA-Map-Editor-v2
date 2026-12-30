@@ -1,4 +1,4 @@
-use crate::format::{Load, LoadError};
+use crate::format::{Load, FormatError};
 use program_core::tileset::tile_config::TileConfig;
 use std::io::Read;
 
@@ -13,7 +13,7 @@ impl<'a> TileConfigReader<'a> {
 }
 
 impl<'a> Load<TileConfig> for TileConfigReader<'a> {
-    fn load(&mut self) -> Result<TileConfig, LoadError> {
+    fn load(&mut self) -> Result<TileConfig, FormatError> {
         let tile_config: TileConfig = simd_json::from_reader(&mut self.reader)?;
         Ok(tile_config)
     }

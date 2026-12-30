@@ -1,19 +1,24 @@
+use crate::app_data::SelectableTileset;
+use crate::tileset::tilesheet::Tileset;
 use crate::toast::ToastMessage;
 use crossbeam_channel::Sender;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 #[derive(Debug, Clone)]
 pub enum Command {
     LoadCDDAData(PathBuf),
-    SelectTileset(String),
+    SelectTileset(SelectableTileset),
 }
 
 #[derive(Debug)]
 pub enum Event {
-    CDDADataLoaded { path: PathBuf },
+    CDDADataLoaded {
+        path: PathBuf,
+    },
+    TilesetChanged(Arc<Tileset>),
     HideWelcomeWindow,
     TilesetsLoaded(Vec<String>),
-    SelectedTilesetChanged(String),
     ShowToast(ToastMessage),
 }
 

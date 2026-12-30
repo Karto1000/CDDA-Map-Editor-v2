@@ -73,9 +73,9 @@ fn process_events(ui_state: &mut UiState, ctx: &Context) {
             Event::TilesetsLoaded(selectable_tilesets) => {
                 ui_state.selectable_tilesets = selectable_tilesets;
             },
-            Event::SelectedTilesetChanged(t) => {
-                ui_state.selected_tileset = t;
-            },
+            Event::TilesetChanged(t) => {
+                ui_state.loaded_tileset = t
+            }
         };
     }
 }

@@ -106,22 +106,6 @@ macro_rules! skip_none {
     };
 }
 
-#[macro_export]
-macro_rules! impl_serialize_for_error {
-    (
-        $ident: ident
-    ) => {
-        impl serde::Serialize for $ident {
-            fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-            where
-                S: serde::Serializer,
-            {
-                serializer.serialize_str(&self.to_string())
-            }
-        }
-    };
-}
-
 #[derive(Debug, Error, Serialize)]
 pub enum GetCurrentProjectError {
     #[error("No project has been opened")]

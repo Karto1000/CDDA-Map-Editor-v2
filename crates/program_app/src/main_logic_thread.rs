@@ -1,13 +1,23 @@
+use anyhow::Error;
 use crossbeam_channel::{Receiver, Sender};
 use log::{error, info, warn};
-use program_core::app_data::{AppData, DEFAULT_TILESET, SavedData};
+use program_core::app_data::{AppData, SavedData, SelectableTileset};
+use program_core::cdda_data::store::CDDAData;
 use program_core::commands::{Command, Event};
-use program_core::project::ProjectType;
-use program_core::tileset::fallback::get_fallback_tileset;
+use program_core::tileset::fallback::{FALLBACK_TILESET, get_fallback_tileset};
+use program_core::tileset::tile_config::TILE_CONFIG_FILE_NAME;
+use program_core::tileset::tilesheet::Tileset;
 use program_core::toast::ToastMessage;
 use program_io::cdda_json::{get_selectable_tilesets, load_cdda_json_data};
+use program_io::format::{FormatError, Load};
 use program_io::project_file::load_projects;
 use program_io::saved_data::try_save_config;
+use program_io::tileset::reader::TileConfigReader;
+use std::fs::File;
+use std::io;
+use std::path::Path;
+use std::sync::{Arc, LazyLock};
+use thiserror::Error;
 
 fn send_event(tx: &Sender<Event>, event: Event) {
     tx.send(event).expect("Not Possible");
@@ -24,161 +34,167 @@ pub fn start(
 
     let mut app_data = AppData {
         cdda_data: None,
+        available_tilesets: None,
         loaded_projects,
         saved_data,
     };
 
-    try_load_cdda_data(&mut app_data, &event_tx);
-    try_load_projects(&mut app_data);
+    match &app_data.saved_data.config.get_cdda_path() {
+        Ok(d) => {
+            info!("Loading tilesets from the gfx folder");
+            let tilesets = get_selectable_tilesets(d)?;
+            app_data.available_tilesets = Some(tilesets.clone());
+            send_event(&event_tx, Event::TilesetsLoaded(tilesets));
 
-    while let Ok(command) = command_rx.recv() {
-        match command {
-            Command::LoadCDDAData(path) => {
-                app_data.saved_data.config.cdda_path = Some(path);
-                try_load_cdda_data(&mut app_data, &event_tx);
-                try_save_config(&app_data);
-            },
-            Command::SelectTileset(t) => {
-                app_data.saved_data.config.selected_tileset = Some(t.clone());
-                try_save_config(&app_data);
-                send_event(&event_tx, Event::SelectedTilesetChanged(t));
-            },
-        }
+            match load_cdda_data(&mut app_data, d.as_path(), &event_tx) {
+                Ok(c) => {
+                    app_data.saved_data.config.cdda_path = Some(d.clone());
+                    app_data.cdda_data = Some(c)
+                },
+                Err(e) => {
+                    error!("{}", e);
+                    send_event(
+                        &event_tx,
+                        Event::ShowToast(ToastMessage::error(e.to_string())),
+                    );
+                },
+            };
+        },
+        Err(e) => info!("Didn't load CDDA data because {}", e),
     }
+
+    let tileset = match &app_data.saved_data.config.cdda_path {
+        Some(p) => get_tileset(&app_data.saved_data.config.selected_tileset, p)?,
+        None => Arc::clone(&*FALLBACK_TILESET),
+    };
+
+    send_event(&event_tx, Event::TilesetChanged(tileset));
+
+    main_logic_loop(command_rx, &event_tx, &mut app_data);
 
     Ok(())
 }
 
-fn try_load_projects(app_data: &mut AppData) {
-    match &app_data.cdda_data {
-        None => {
-            info!("CDDA data was not loaded, skipping loading projects and spawning file watcher");
-        },
-        Some(json_data) => {
-            for (name, project) in app_data.loaded_projects.iter_mut() {
-                info!("Loading Project {}", name);
+fn get_tileset(
+    selected_tileset: &SelectableTileset,
+    cdda_path: &Path,
+) -> Result<Arc<Tileset>, Error> {
+    match &selected_tileset {
+        SelectableTileset::Ascii => Ok(Arc::clone(&*FALLBACK_TILESET)),
+        SelectableTileset::Other(t) => {
+            let path = cdda_path.join("gfx").join(t).join(TILE_CONFIG_FILE_NAME);
 
-                match &mut project.project_type {
-                    ProjectType::MapEditor(map_editor) => {
-                        info!("Opening Map Editor");
-
-                        // app.emit(
-                        //     events::CREATE_TAB,
-                        //     Tab {
-                        //         name: project.name.clone(),
-                        //         tab_type: TabType::MapEditor,
-                        //     },
-                        // )
-                        // .unwrap();
-                    },
-                    ProjectType::MapViewer(map_viewer) => {
-                        info!("Opening Live viewer");
-
-                        // let collection =
-                        //     match get_map_data_collection_from_map_viewer(
-                        //         &map_viewer,
-                        //     )
-                        //     .await
-                        //     {
-                        //         Ok(mut map_data_collection) => {
-                        //             map_data_collection
-                        //         },
-                        //         Err(e) => {
-                        //             warn!("Failed to load map data {}", e);
-                        //             continue;
-                        //         },
-                        //     };
-                        //
-                        // map_viewer.maps = collection;
-                        //
-                        // app.emit(
-                        //     events::CREATE_TAB,
-                        //     Tab {
-                        //         name: project.name.clone(),
-                        //         tab_type: TabType::LiveViewer,
-                        //     },
-                        // )
-                        // .unwrap()
-                    },
-                }
+            match File::open(path.clone()) {
+                Ok(mut f) => {
+                    info!("Getting selected tileset");
+                    let mut reader = TileConfigReader::new(&mut f);
+                    let tile_config = reader.load()?;
+                    Ok(Arc::new(Tileset::new(
+                        SelectableTileset::Other(t.to_string()),
+                        tile_config,
+                    )))
+                },
+                Err(e) => {
+                    error!(
+                        "Failed to open {} file at {} due to error: {}",
+                        TILE_CONFIG_FILE_NAME,
+                        path.display(),
+                        e
+                    );
+                    Ok(Arc::clone(&*FALLBACK_TILESET))
+                },
             }
         },
     }
 }
 
-fn try_load_cdda_data(app_data: &mut AppData, event_tx: &Sender<Event>) {
-    match &app_data.saved_data.config.cdda_path {
-        None => {
-            info!("No CDDA path set, skipping loading CDDA Json Data");
-        },
-        Some(cdda_path) => {
-            info!("trying to load CDDA Json Data");
+fn main_logic_loop(
+    command_rx: Receiver<Command>,
+    event_tx: &Sender<Event>,
+    mut app_data: &mut AppData,
+) {
+    while let Ok(command) = command_rx.recv() {
+        match command {
+            Command::LoadCDDAData(path) => {
+                match load_cdda_data(&mut app_data, path.as_path(), &event_tx) {
+                    Ok(c) => {
+                        app_data.saved_data.config.cdda_path = Some(path.clone());
+                        app_data.cdda_data = Some(c);
+
+                        send_event(event_tx, Event::CDDADataLoaded { path });
+                    },
+                    Err(e) => {
+                        error!("{}", e);
+                        send_event(
+                            &event_tx,
+                            Event::ShowToast(ToastMessage::error(e.to_string())),
+                        );
+                    },
+                };
+
+                try_save_config(&app_data);
+            },
+            Command::SelectTileset(t) => {
+                app_data.saved_data.config.selected_tileset = t;
+
+                let tileset = match &app_data.saved_data.config.cdda_path {
+                    Some(p) => get_tileset(&app_data.saved_data.config.selected_tileset, p)
+                        .unwrap_or_else(|e| {
+                            error!("{}", e);
+                            Arc::clone(&*FALLBACK_TILESET)
+                        }),
+                    None => Arc::clone(&*FALLBACK_TILESET),
+                };
+
+                send_event(
+                    &event_tx,
+                    Event::ShowToast(ToastMessage::info(format!(
+                        "Selected {}",
+                        tileset.get_name().to_string()
+                    ))),
+                );
+                send_event(&event_tx, Event::TilesetChanged(tileset));
+
+                try_save_config(&app_data);
+            },
+        }
+    }
+}
+
+#[derive(Debug, Error)]
+enum LoadCDDADataError {
+    #[error(transparent)]
+    IoError(#[from] io::Error),
+
+    #[error(transparent)]
+    FormatError(#[from] FormatError),
+}
+
+fn load_cdda_data(
+    app_data: &mut AppData,
+    cdda_path: &Path,
+    event_tx: &Sender<Event>,
+) -> Result<CDDAData, LoadCDDADataError> {
+    info!("trying to load CDDA Json Data");
+    send_event(
+        event_tx,
+        Event::ShowToast(ToastMessage::info("Reading CDDA Json Data")),
+    );
+
+    match load_cdda_json_data(&cdda_path, &app_data.saved_data.config.json_data_path) {
+        Ok(cdda_json_data) => {
+            info!("Successfully loaded CDDA json data");
+
             send_event(
                 event_tx,
-                Event::ShowToast(ToastMessage::info("Reading CDDA Json Data")),
+                Event::ShowToast(ToastMessage::success("CDDA Data successfully loaded")),
             );
 
-            info!("Loading tilesets from the gfx folder");
-            let tilesets = get_selectable_tilesets(cdda_path).unwrap_or_else(|e| {
-                error!("{}", e);
-                Vec::new()
-            });
-            send_event(event_tx, Event::TilesetsLoaded(tilesets.clone()));
-            send_event(
-                event_tx,
-                Event::SelectedTilesetChanged(
-                    app_data
-                        .saved_data
-                        .config
-                        .selected_tileset
-                        .clone()
-                        .unwrap_or(DEFAULT_TILESET.to_string()),
-                ),
-            );
-
-            app_data.saved_data.available_tilesets = Some(tilesets.clone());
-
-            match load_cdda_json_data(cdda_path, &app_data.saved_data.config.json_data_path) {
-                Ok(cdda_json_data) => {
-                    // let mut cdda_watcher_handle_lock =
-                    //     cdda_watcher_handle.lock().await;
-                    //
-                    // info!(
-                    //     "Watching CDDA data recursively at root {}",
-                    //     cdda_path.display()
-                    // );
-                    // let watcher = spawn_cdda_watcher(
-                    //     app.clone(),
-                    //     cdda_path
-                    //         .join(&editor_data_lock.config.json_data_path),
-                    // )
-                    // .unwrap();
-                    //
-                    // cdda_watcher_handle_lock.replace(watcher);
-
-                    info!("Successfully loaded CDDA json data");
-                    send_event(
-                        event_tx,
-                        Event::CDDADataLoaded {
-                            path: cdda_path.clone(),
-                        },
-                    );
-                    send_event(
-                        event_tx,
-                        Event::ShowToast(ToastMessage::success("CDDA Data successfully loaded")),
-                    );
-
-                    app_data.cdda_data = Some(cdda_json_data);
-                    app_data.saved_data.config.cdda_path = Some(cdda_path.clone());
-                },
-                Err(e) => {
-                    warn!("Failed to load json data {}", e);
-                    send_event(
-                        event_tx,
-                        Event::ShowToast(ToastMessage::error("Failed to read CDDA Json Data")),
-                    );
-                },
-            };
+            Ok(cdda_json_data)
         },
-    };
+        Err(e) => {
+            warn!("Failed to load json data {}", e);
+            Err(e.into())
+        },
+    }
 }

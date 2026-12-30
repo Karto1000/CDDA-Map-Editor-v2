@@ -1,11 +1,10 @@
-use crate::format::{Save, SaveError};
+use crate::format::{FormatError, Save};
 use anyhow::Error;
 use log::{error, info};
 use program_core::app_data::{AppData, SavedData};
 use std::fs;
 use std::path::PathBuf;
 
-// Tries to save the saved data in the config file. If it fails it prints an error
 pub fn try_save_config(app_data: &AppData) {
     let saver = ConfigDataSaver::new(app_data.saved_data.config.config_path.clone());
     match saver.save(&app_data.saved_data) {
@@ -32,7 +31,7 @@ impl ConfigDataSaver {
 }
 
 impl Save<SavedData> for ConfigDataSaver {
-    fn save(&self, data: &SavedData) -> Result<(), SaveError> {
+    fn save(&self, data: &SavedData) -> Result<(), FormatError> {
         fs::create_dir_all(&self.path)?;
 
         let serialized = serde_json::to_string_pretty(data)?;
