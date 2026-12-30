@@ -17,11 +17,19 @@ use egui::{
     include_image,
 };
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
-use program_core::app_data::DEFAULT_TILESET;
+use log::{error, info, warn};
+use program_core::app_data::{DEFAULT_TILESET, SavedData};
 use program_core::asset_path;
 use program_core::commands::{Command, Event};
+use program_core::tileset::fallback::get_fallback_tileset;
+use program_core::tileset::tile_config::TILE_CONFIG_FILE_NAME;
+use program_core::tileset::tilesheet::Tileset;
 use program_core::toast::ToastMessage;
+use program_io::format::Load;
+use program_io::tileset::reader::TileConfigReader;
 use std::collections::VecDeque;
+use std::fs::File;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub const ICON: &'static [u8] = include_bytes!(asset_path!("/app_icon/256x256.png"));
@@ -53,10 +61,10 @@ pub mod colors {
     pub const TEXT_DIM: Color32 = Color32::from_rgb(0x67, 0x67, 0x67);
 }
 
-pub fn init(cc: &CreationContext) {
+pub fn init(cc: &CreationContext, ui_state: &UiState) {
     init_theme(&cc.egui_ctx);
     init_i18n();
-    init_shader(cc);
+    init_shader(cc, ui_state);
     egui_extras::install_image_loaders(&cc.egui_ctx);
 }
 
@@ -74,7 +82,7 @@ fn init_theme(ctx: &egui::Context) {
 }
 
 pub fn get_native_options() -> NativeOptions {
-    NativeOptions {
+    let mut options = NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_decorations(false)
             .with_icon(eframe::icon_data::from_png_bytes(ICON).expect("Failed to load icon"))
@@ -82,7 +90,38 @@ pub fn get_native_options() -> NativeOptions {
         centered: true,
         renderer: Renderer::Wgpu,
         ..Default::default()
+    };
+
+    // egui_wgpu caps `max_texture_dimension_2d` at 8192 by default. CDDA tileset
+    // atlases can be taller (MSX++ UnDeadPeople `normal_items.png` is 512x14912),
+    // which panics on upload with "Dimension Y value ... exceeds the limit of 8192".
+    // Request whatever the adapter actually supports (usually 16384 on D3D12/Vulkan).
+    #[cfg(feature = "set_max_texture_dimensions")]
+    if let egui_wgpu::WgpuSetup::CreateNew(create_new) = &mut options.wgpu_options.wgpu_setup {
+        create_new.device_descriptor = Arc::new(|adapter| {
+            use egui_wgpu::wgpu::{Backend, DeviceDescriptor, Limits};
+
+            let base = if adapter.get_info().backend == Backend::Gl {
+                Limits::downlevel_webgl2_defaults()
+            } else {
+                Limits::default()
+            };
+
+            let max_2d = adapter.limits().max_texture_dimension_2d;
+            info!("adapter max_texture_dimension_2d = {max_2d}");
+
+            DeviceDescriptor {
+                label: Some("egui wgpu device"),
+                required_limits: Limits {
+                    max_texture_dimension_2d: max_2d,
+                    ..base
+                },
+                ..Default::default()
+            }
+        });
     }
+
+    options
 }
 
 pub(crate) fn show_not_implemented_toast(toasts: &mut Toasts) {
@@ -204,10 +243,13 @@ pub struct UiState {
 
     selectable_tilesets: Vec<String>,
     selected_tileset: String,
+    fallback_tileset: Tileset,
+    loaded_tileset: Option<Tileset>,
 
     command_tx: Sender<Command>,
     event_rx: Receiver<Event>,
 
+    cdda_path: Option<PathBuf>,
     toast_queue: VecDeque<ToastMessage>,
     welcome_bg_texture_handle: TextureHandle,
 }
@@ -215,6 +257,7 @@ pub struct UiState {
 impl UiState {
     pub fn new(
         cc: &CreationContext,
+        saved_data: &mut SavedData,
         command_tx: Sender<Command>,
         event_rx: Receiver<Event>,
     ) -> Self {
@@ -228,17 +271,57 @@ impl UiState {
             cc.egui_ctx
                 .load_texture("showcase-ultica", color_image, TextureOptions::default());
 
+        info!("Getting fallback tileset");
+        let fallback_tileset = get_fallback_tileset();
+
+        let tileset: Option<Tileset> = match &saved_data.config.selected_tileset {
+            Some(t) => match &saved_data.config.cdda_path {
+                Some(p) => {
+                    let path = p.join("gfx").join(t).join(TILE_CONFIG_FILE_NAME);
+
+                    match File::open(path.clone()) {
+                        Ok(mut f) => {
+                            info!("Getting selected tileset");
+                            let mut reader = TileConfigReader::new(&mut f);
+                            let tile_config = reader.load().unwrap();
+                            Some(Tileset::new(t, tile_config))
+                        },
+                        Err(e) => {
+                            error!(
+                                "Failed to open {} file at {} due to error: {}",
+                                TILE_CONFIG_FILE_NAME,
+                                path.display(),
+                                e
+                            );
+                            None
+                        },
+                    }
+                },
+                None => {
+                    warn!(
+                        "`selected_tileset` cannot be set without the `cdda_path` also being set; Setting the selected tileset to default"
+                    );
+                    saved_data.config.selected_tileset = None;
+                    None
+                },
+            },
+            None => None,
+        };
+
         Self {
             selectable_tilesets: Vec::new(),
             should_show_welcome_window: true,
             cdda_data_loaded: false,
             command_tx,
             event_rx,
+            cdda_path: saved_data.config.cdda_path.clone(),
             toast_queue: Default::default(),
             welcome_bg_texture_handle: bg_texture,
             is_grid_visible: true,
             per_frame_flags: PerFrameFlags::default(),
             selected_tileset: DEFAULT_TILESET.to_string(),
+            fallback_tileset,
+            loaded_tileset: tileset,
         }
     }
 

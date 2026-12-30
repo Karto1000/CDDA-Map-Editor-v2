@@ -12,6 +12,8 @@ fn render_window_control_buttons(ui: &mut Ui, ui_state: &mut UiState, top_bar_op
         ui.scope(|ui| {
             let visuals = ui.visuals_mut();
             visuals.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+            visuals.widgets.hovered.weak_bg_fill = colors::LIGHT_DELETE;
+            visuals.widgets.active.weak_bg_fill = colors::DELETE;
 
             let close_button = ui.add(
                 Button::image(include_image!(asset_path!("icons/close-small.png")))

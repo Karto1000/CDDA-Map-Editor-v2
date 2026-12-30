@@ -27,9 +27,9 @@ fn main() -> Result<eframe::Result, anyhow::Error> {
             let (event_tx, event_rx) = unbounded::<Event>();
 
             info!("Loading Editor data config");
-            let saved_data = get_saved_editor_data()?;
+            let mut saved_data = get_saved_editor_data()?;
 
-            let mut ui_state = UiState::new(cc, command_tx, event_rx);
+            let mut ui_state = UiState::new(cc, &mut saved_data, command_tx, event_rx);
             if saved_data.config.cdda_path.is_some() {
                 ui_state.set_should_show_welcome_window(false);
             }
@@ -37,7 +37,7 @@ fn main() -> Result<eframe::Result, anyhow::Error> {
             let ctx = cc.egui_ctx.clone();
             let _ = spawn(move || main_logic_thread::start(saved_data, command_rx, event_tx, ctx));
 
-            program_ui::init(cc);
+            program_ui::init(cc, &ui_state);
 
             Ok(Box::new(ui_state))
         }),

@@ -8,6 +8,8 @@ use serde::de::Visitor;
 use serde_json::Value;
 use crate::tileset::sprites::Sprite;
 
+pub const TILE_CONFIG_FILE_NAME: &str = "tile_config.json";
+
 pub type SpriteIndex = i32;
 
 const fn neg_one() -> f32 {
@@ -230,7 +232,7 @@ pub struct OverlayOrdering {
 }
 
 /// The struct which contains the deserialized data of any given `tile_config.json` file
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Default)]
 pub struct TileConfig {
     pub tile_info: Vec<TileInfo>,
 

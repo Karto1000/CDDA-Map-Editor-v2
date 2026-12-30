@@ -10,7 +10,7 @@ pub enum Command {
 
 #[derive(Debug)]
 pub enum Event {
-    CDDADataLoaded,
+    CDDADataLoaded { path: PathBuf },
     HideWelcomeWindow,
     TilesetsLoaded(Vec<String>),
     SelectedTilesetChanged(String),

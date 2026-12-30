@@ -202,7 +202,7 @@ pub fn set_intermediate_data_from_json_entries(
                 }
             },
             _ => {
-                info!("Unused JSON entry in {}", path.display());
+                debug!("Unused JSON entry in {}", path.display());
             },
         }
     }
@@ -399,7 +399,7 @@ impl Load<CDDAData> for CDDADataLoader {
                 let path = entry.path().to_path_buf();
                 let extension = match path.extension() {
                     None => {
-                        info!(
+                        debug!(
                             "Skipping entry {:?} because it does not have an extension",
                             entry.path()
                         );
@@ -409,7 +409,7 @@ impl Load<CDDAData> for CDDADataLoader {
                 };
 
                 if extension != "json" {
-                    info!("Skipping {:?} because it is not a json file", entry.path());
+                    debug!("Skipping {:?} because it is not a json file", entry.path());
                     continue;
                 }
 
@@ -461,7 +461,7 @@ impl Load<CDDAData> for CDDADataLoader {
             .join()
             .map_err(|_| LoadError::Other(anyhow!("Data parser thread panicked")))?;
 
-        info!("Performing transformations on intermediate data");
+        debug!("Performing transformations on intermediate data");
         replace_data_in_cdda_data(&mut cdda_data, intermediate_data)?;
 
         Ok(cdda_data)

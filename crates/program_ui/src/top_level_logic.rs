@@ -60,8 +60,9 @@ pub(crate) fn handle_window_resize(ctx: &Context) {
 fn process_events(ui_state: &mut UiState, ctx: &Context) {
     while let Ok(e) = ui_state.event_rx.try_recv() {
         match e {
-            Event::CDDADataLoaded => {
+            Event::CDDADataLoaded { path } => {
                 ui_state.cdda_data_loaded = true;
+                ui_state.cdda_path = Some(path);
             },
             Event::ShowToast(toast_message) => {
                 ui_state.toast_queue.push_back(toast_message);
@@ -74,7 +75,7 @@ fn process_events(ui_state: &mut UiState, ctx: &Context) {
             },
             Event::SelectedTilesetChanged(t) => {
                 ui_state.selected_tileset = t;
-            }
+            },
         };
     }
 }

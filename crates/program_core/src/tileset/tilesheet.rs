@@ -1,28 +1,39 @@
-use crate::app_data::AppData;
+use crate::tileset::fallback::{FALLBACK_TILE_MAPPING, FallbackSpriteIndex};
 use crate::tileset::sprites::{FgBgIds, SingleSprite, Sprite};
 use crate::tileset::tile_config::{AdditionalTile, AdditionalTileId, TileConfig, TileEntry};
 use cdda_lib::types::CDDAIdentifier;
 use derive_more::Deref;
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Deref, Clone, Debug, Deserialize, Default, Eq, PartialEq, Hash)]
 #[deref(forward)]
 pub struct TilesheetCDDAId(pub CDDAIdentifier);
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Tileset {
     name: String,
     tile_lookup: HashMap<TilesheetCDDAId, Sprite>,
+    fallback_lookup: HashMap<String, FallbackSpriteIndex>,
     tile_config: TileConfig,
 }
 
 impl Tileset {
     pub fn new(name: impl Into<String>, tile_config: TileConfig) -> Self {
         let mut tile_lookup: HashMap<TilesheetCDDAId, Sprite> = HashMap::new();
+        let mut fallback_lookup = HashMap::new();
 
         for tilesheets in tile_config.tilesheets.iter() {
+            for ascii_group in tilesheets.ascii.iter() {
+                for (character, offset) in FALLBACK_TILE_MAPPING {
+                    fallback_lookup.insert(
+                        format!("{}_{}", character, ascii_group.color),
+                        FallbackSpriteIndex(ascii_group.offset as u32 + offset.0),
+                    );
+                }
+            }
+
             for tile in tilesheets.tiles.iter() {
                 let is_multitile = tile.multitile && !tile.additional_tiles.is_empty();
 
@@ -54,7 +65,8 @@ impl Tileset {
         Self {
             tile_lookup,
             tile_config,
-            name: name.into()
+            fallback_lookup,
+            name: name.into(),
         }
     }
 
@@ -96,12 +108,7 @@ impl Tileset {
         self.tile_lookup.get(id)
     }
 
-    pub fn get_texture_paths(&self, app_data: &AppData) -> Option<Vec<PathBuf>> {
-        let cdda_path = match &app_data.saved_data.config.cdda_path {
-            Some(p) => p,
-            None => return None
-        };
-
+    pub fn get_texture_paths(&self, cdda_path: &Path) -> Option<Vec<PathBuf>> {
         Some(
             self.tile_config
                 .tilesheets

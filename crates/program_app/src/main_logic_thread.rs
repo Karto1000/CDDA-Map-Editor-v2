@@ -1,9 +1,9 @@
 use crossbeam_channel::{Receiver, Sender};
 use log::{error, info, warn};
-use program_core::__tileset::legacy_tileset::fallback::get_fallback_tilesheet;
 use program_core::app_data::{AppData, DEFAULT_TILESET, SavedData};
 use program_core::commands::{Command, Event};
 use program_core::project::ProjectType;
+use program_core::tileset::fallback::get_fallback_tileset;
 use program_core::toast::ToastMessage;
 use program_io::cdda_json::{get_selectable_tilesets, load_cdda_json_data};
 use program_io::project_file::load_projects;
@@ -22,13 +22,8 @@ pub fn start(
     info!("Loading openable projects");
     let loaded_projects = load_projects(&saved_data);
 
-    info!("Getting fallback tilesheet");
-    let fallback_tilesheet = get_fallback_tilesheet();
-
     let mut app_data = AppData {
-        loaded_tilesheet: None,
         cdda_data: None,
-        fallback_tilesheet,
         loaded_projects,
         saved_data,
     };
@@ -162,13 +157,19 @@ fn try_load_cdda_data(app_data: &mut AppData, event_tx: &Sender<Event>) {
                     // cdda_watcher_handle_lock.replace(watcher);
 
                     info!("Successfully loaded CDDA json data");
-                    send_event(event_tx, Event::CDDADataLoaded);
+                    send_event(
+                        event_tx,
+                        Event::CDDADataLoaded {
+                            path: cdda_path.clone(),
+                        },
+                    );
                     send_event(
                         event_tx,
                         Event::ShowToast(ToastMessage::success("CDDA Data successfully loaded")),
                     );
 
                     app_data.cdda_data = Some(cdda_json_data);
+                    app_data.saved_data.config.cdda_path = Some(cdda_path.clone());
                 },
                 Err(e) => {
                     warn!("Failed to load json data {}", e);

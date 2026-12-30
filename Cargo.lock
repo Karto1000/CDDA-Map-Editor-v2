@@ -3506,6 +3506,7 @@ dependencies = [
  "image",
  "log",
  "program_core",
+ "program_io",
  "rfd",
 ]
 

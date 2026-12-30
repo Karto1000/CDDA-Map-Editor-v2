@@ -1,24 +1,17 @@
-use crate::__tileset::data::{AdditionalTileType, FALLBACK_TILE_MAPPING};
-use crate::__tileset::{FgBgIds, GetSprite, SingleSprite, Sprite};
+use crate::__tileset::{GetSprite, Sprite};
 use crate::cdda_data::store::CDDAData;
 use crate::map::PlacedCDDAObject;
 use crate::util::{CardinalDirection, Rotation};
 use anyhow::{Error, anyhow};
-use cdda_lib::types::{CDDAIdentifier, MeabyVec, MeabyWeighted, Weighted};
-use data::{AdditionalTile, Tile};
+use cdda_lib::types::{CDDAIdentifier, Weighted};
 use derive_more::{Add, Deref, Div, From, Mul, Sub};
-use log::{debug, info, warn};
-use paste::paste;
 use rand::distr::Distribution;
-use serde::de::value::BoolDeserializer;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::json;
 use std::collections::HashMap;
-use std::fmt::{Display, Formatter};
+use std::fmt::Display;
 use std::ops::Add;
 
 pub mod data;
-pub mod fallback;
 
 #[derive(Deref, Debug, Clone, Serialize, Deserialize, From, Copy, Add, Sub, Div, Mul)]
 pub struct SpriteIndex(pub u32);

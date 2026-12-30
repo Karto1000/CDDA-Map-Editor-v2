@@ -51,8 +51,6 @@ impl SavedData {
 /// read from the `config.json` file
 #[derive(Default)]
 pub struct AppData {
-    pub fallback_tilesheet: Tilesheet,
-    pub loaded_tilesheet: Option<Tilesheet>,
     pub cdda_data: Option<CDDAData>,
     pub loaded_projects: LoadedProjects,
 
@@ -85,7 +83,7 @@ impl ProgramConfig {
     pub fn get_cdda_path(&self) -> Result<PathBuf, CDDAPathError> {
         self.cdda_path
             .as_ref()
-            .ok_or(crate::app_data::CDDAPathError::NoCDDAPathSet)
+            .ok_or(CDDAPathError::NoCDDAPathSet)
             .map(Clone::clone)
     }
 

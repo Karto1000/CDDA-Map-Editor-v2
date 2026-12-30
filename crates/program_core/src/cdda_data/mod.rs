@@ -482,6 +482,20 @@ pub enum CDDAJsonEntry {
     #[serde(rename = "ITEM")]
     Item,
     FaultGroup,
+    BashDamageProfile,
+    FactionMission,
+    EffectMigration,
+    ProficiencyMigration,
+    OmtPlaceholder,
+    PpGenerator,
+    Dimension,
+    DimensionRegionLayout,
+    RegionSettingsRavine,
+    WeatherGenerator,
+    VehiclePartLocation,
+    Wound,
+    WoundFix,
+    RegionSettingsTerrainFurniture,
     #[default]
     Unknown,
 }

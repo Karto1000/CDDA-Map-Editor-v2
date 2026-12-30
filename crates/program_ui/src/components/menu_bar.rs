@@ -4,7 +4,8 @@ use crate::{TRANSPARENT_SPACER_IMAGE, UiState, colors, show_not_implemented_toas
 use eframe::emath::Align;
 use eframe::epaint::Margin;
 use egui::menu::{MenuButton, SubMenuButton};
-use egui::{Button, Image, Layout, OpenUrl, RichText, Ui, include_image};
+use egui::{include_image, Button, FontSelection, Image, IntoAtoms, Layout, OpenUrl, RichText, Ui};
+use egui::text::LayoutJob;
 use egui_i18n::tr;
 use egui_toast::Toasts;
 use program_core::app_data::DEFAULT_TILESET;
@@ -18,8 +19,37 @@ const EDITOR_REPORT_ISSUES_URL: &'static str =
     "https://github.com/Karto1000/CDDA-Map-Editor-v2/issues";
 const CDDA_GITHUB_URL: &'static str = "https://github.com/CleverRaven/Cataclysm-DDA";
 
-fn add_menu_button<R>(ui: &mut Ui, name: impl Into<String>, content: impl FnOnce(&mut Ui) -> R) {
-    let button = Button::new(name.into()).min_size(MENU_BUTTON_SIZE);
+fn underline_first_char(ui: &mut Ui, text: impl Into<String>) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    let style = ui.style();
+    let string: String = text.into();
+    let mut chars = string.chars();
+
+    if let Some(first_char) = chars.next() {
+        // Append the first character with an underline
+        RichText::new(first_char.to_string())
+            .color(style.visuals.text_color())
+            .underline()
+            .append_to(&mut job, style, FontSelection::Default, Align::Center);
+
+        // Append the rest of the string normally
+        let rest = chars.as_str();
+        if !rest.is_empty() {
+            RichText::new(rest)
+                .color(style.visuals.text_color())
+                .append_to(&mut job, style, FontSelection::Default, Align::Center);
+        }
+    }
+
+    job
+}
+
+fn add_menu_button<'a, R>(
+    ui: &mut Ui,
+    name: impl IntoAtoms<'a>,
+    content: impl FnOnce(&mut Ui) -> R,
+) {
+    let button = Button::new(name).min_size(MENU_BUTTON_SIZE);
     MenuButton::from_button(button).ui(ui, |ui| {
         ui.set_min_width(215.);
         content(ui)
@@ -43,7 +73,8 @@ fn add_sub_menu_button(ui: &mut Ui, name: impl Into<String>, content: impl FnOnc
 }
 
 fn file_menu(ui: &mut Ui, toasts: &mut Toasts) {
-    add_menu_button(ui, tr!("menu.file.name"), |ui| {
+    let title = underline_first_char(ui,tr!("menu.file.name"));
+    add_menu_button(ui, title, |ui| {
         // TODO: Use a shortcuts map here instead of hardcoding everything
         let new_button =
             Button::image_and_text(TRANSPARENT_SPACER_IMAGE, tr!("menu.file.new.name"))
@@ -157,7 +188,8 @@ fn file_menu(ui: &mut Ui, toasts: &mut Toasts) {
 }
 
 fn edit_menu(ui: &mut Ui, toasts: &mut Toasts) {
-    add_menu_button(ui, tr!("menu.edit.name"), |ui| {
+    let title = underline_first_char(ui, tr!("menu.edit.name"));
+    add_menu_button(ui, title, |ui| {
         let undo_button =
             Button::image_and_text(TRANSPARENT_SPACER_IMAGE, tr!("menu.edit.undo.name"))
                 .shortcut_text("Ctrl+z");
@@ -267,7 +299,8 @@ fn edit_menu(ui: &mut Ui, toasts: &mut Toasts) {
 }
 
 fn view_menu(ui: &mut Ui, ui_state: &mut UiState, toasts: &mut Toasts) {
-    add_menu_button(ui, tr!("menu.view.name"), |ui| {
+    let title = underline_first_char(ui, tr!("menu.view.name"));
+    add_menu_button(ui, title, |ui| {
         add_toggle_button(
             ui,
             tr!("menu.view.show_grid.name"),
@@ -318,7 +351,8 @@ fn view_menu(ui: &mut Ui, ui_state: &mut UiState, toasts: &mut Toasts) {
 }
 
 fn help_menu(ui: &mut Ui, toasts: &mut Toasts) {
-    add_menu_button(ui, tr!("menu.help.name"), |ui| {
+    let title = underline_first_char(ui, tr!("menu.help.name"));
+    add_menu_button(ui, title, |ui| {
         let editor_github_button =
             Button::image_and_text(TRANSPARENT_SPACER_IMAGE, tr!("menu.help.github.name"));
         if ui

@@ -9,6 +9,7 @@ rust-version.workspace = true
 # through the canvas; never touches io or wgpu device/queue directly.
 [dependencies]
 program_core = { path = "../program_core" }
+program_io = {path = "../program_io"}
 egui.workspace = true
 eframe.workspace = true
 egui-toast.workspace = true
@@ -22,4 +23,7 @@ image.workspace = true
 rfd.workspace = true
 crossbeam-channel.workspace = true
 anyhow.workspace = true
-log = "0.4.35"
+log.workspace = true
+
+[features]
+set_max_texture_dimensions = []
