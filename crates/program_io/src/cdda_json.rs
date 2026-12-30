@@ -27,7 +27,7 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::thread::spawn;
-use walkdir::{WalkDir};
+use walkdir::WalkDir;
 
 pub fn parse_json_entries(path: &Path) -> Result<Vec<CDDAJsonEntry>, Error> {
     info!("Reading and parsing json file at {}", path.display());
@@ -461,6 +461,7 @@ impl Load<CDDAData> for CDDADataLoader {
             .join()
             .map_err(|_| LoadError::Other(anyhow!("Data parser thread panicked")))?;
 
+        info!("Performing transformations on intermediate data");
         replace_data_in_cdda_data(&mut cdda_data, intermediate_data)?;
 
         Ok(cdda_data)
@@ -531,15 +532,7 @@ pub fn get_saved_editor_data() -> Result<SavedData, Error> {
             warn!(
                 "No valid project directory found, creating data folder application directory instead"
             );
-            let app_dir = match std::env::current_dir() {
-                Ok(d) => d,
-                Err(e) => {
-                    error!("{}", e);
-                    panic!()
-                },
-            };
-
-            app_dir
+            std::env::current_dir()?
         },
         Some(dir) => {
             let local_dir = dir.data_local_dir();

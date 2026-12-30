@@ -1,4 +1,4 @@
-use crate::{colors, EditorApp, ICON};
+use crate::{colors, UiState, ICON};
 use bon::Builder;
 use eframe::emath::{Align, Vec2};
 use eframe::epaint::Margin;
@@ -7,7 +7,7 @@ use program_core::asset_path;
 
 const TOP_PANEL_HEIGHT: f32 = 36.;
 
-fn render_window_control_buttons(ui: &mut Ui, editor_app: &mut EditorApp, top_bar_options: &TopBarOptions) {
+fn render_window_control_buttons(ui: &mut Ui, ui_state: &mut UiState, top_bar_options: &TopBarOptions) {
     if top_bar_options.should_render_close_button {
         ui.scope(|ui| {
             let visuals = ui.visuals_mut();
@@ -18,7 +18,7 @@ fn render_window_control_buttons(ui: &mut Ui, editor_app: &mut EditorApp, top_ba
                     .min_size(Vec2::new(TOP_PANEL_HEIGHT, TOP_PANEL_HEIGHT)),
             );
             if close_button.clicked() {
-                (top_bar_options.on_close_click)(editor_app, ui, top_bar_options);
+                (top_bar_options.on_close_click)(ui_state, ui, top_bar_options);
             }
         });
     }
@@ -75,14 +75,14 @@ pub struct TopBarOptions {
     should_render_close_button: bool,
 
     #[builder(default = Box::new(default_on_close_click))]
-    on_close_click: Box<dyn Fn(&mut EditorApp, &mut Ui, &TopBarOptions)>,
+    on_close_click: Box<dyn Fn(&mut UiState, &mut Ui, &TopBarOptions)>,
 }
 
-fn default_on_close_click(_: &mut EditorApp, ui: &mut Ui, options: &TopBarOptions) {
+fn default_on_close_click(_: &mut UiState, ui: &mut Ui, options: &TopBarOptions) {
     ui.send_viewport_cmd(egui::ViewportCommand::Close);
 }
 
-pub fn render_top_bar<'a>(ui: &mut Ui, title: impl Into<String>, editor_app: &mut EditorApp, options: TopBarOptions) {
+pub fn render_top_bar<'a>(ui: &mut Ui, title: impl Into<String>, ui_state: &mut UiState, options: TopBarOptions) {
     // We want to hide the title bar on linux when we go fullscreen
     #[cfg(target_os = "linux")]
     {
@@ -104,7 +104,7 @@ pub fn render_top_bar<'a>(ui: &mut Ui, title: impl Into<String>, editor_app: &mu
         .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    render_window_control_buttons(ui, editor_app, &options);
+                    render_window_control_buttons(ui, ui_state, &options);
 
                     let title_bar_rect = ui.available_rect_before_wrap();
                     let title_bar_response = ui.interact(

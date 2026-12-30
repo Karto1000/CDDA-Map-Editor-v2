@@ -25,7 +25,6 @@ pub struct SavedData {
     pub opened_project: Option<ProjectName>,
 
     pub available_tilesets: Option<Vec<String>>,
-    pub should_show_welcome_window: bool
 }
 
 impl Default for SavedData {
@@ -36,7 +35,6 @@ impl Default for SavedData {
             openable_projects: Default::default(),
             opened_project: None,
             available_tilesets: None,
-            should_show_welcome_window: true,
         }
     }
 }

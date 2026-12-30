@@ -1,5 +1,7 @@
 # CDDA Map Editor
 
+[![AI:R READ](https://img.shields.io/badge/AI-READ-grey?style=flat&logoSize=auto&labelColor=13171f)](https://0rwx.com)
+
 ![Preview](assets/preview.png)
 
 The CDDA Map Editor is a map editor for the Open-Source
@@ -110,3 +112,7 @@ If you want to compile the program yourself, you can follow the steps below.
 4. Install the [Tauri CLI](https://v2.tauri.app/reference/cli/) using your preferred package manager
 5. Finally, to build the application, run the `cargo tauri build` command in your terminal
 6. The application should be located in the `src-tauri/target/release` directory
+
+## Ai Usage
+
+Self-hosted models (qwen3.8 and qwen4) on strata are used for research and refactoring.

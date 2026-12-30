@@ -1,38 +1,40 @@
 use crate::components::top_bar::TopBarOptions;
 use crate::components::{menu_bar, top_bar};
-use crate::{EditorApp, PROGRAM_NAME, viewports, world_render};
+use crate::{PROGRAM_NAME, UiState, viewports, world_render};
 use eframe::Frame;
 use eframe::emath::Align;
 use egui::{Id, Layout, Ui, emath};
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
+use program_core::toast::ToastType;
 
-fn display_errors(editor_app: &mut EditorApp, toasts: &mut Toasts) {
-    while let Some(e) = editor_app.error_queue.pop_front() {
+fn handle_toasts(ui_state: &mut UiState, toasts: &mut Toasts) {
+    while let Some(message) = ui_state.toast_queue.pop_front() {
+        let kind = match message.ty {
+            ToastType::Success => ToastKind::Success,
+            ToastType::Error => ToastKind::Error,
+            ToastType::Info => ToastKind::Info,
+        };
+
         toasts.add(
             Toast::new()
-                .kind(ToastKind::Error)
+                .kind(kind)
                 .options(ToastOptions::default().duration_in_seconds(2.))
-                .text(e.to_string()),
+                .text(message.message),
         );
     }
 }
 
-pub fn ui_delegate(editor_app: &mut EditorApp, ui: &mut Ui, frame: &mut Frame) {
+pub fn ui_delegate(ui_state: &mut UiState, ui: &mut Ui, frame: &mut Frame) {
     let mut toasts = Toasts::new()
         .anchor(emath::align::Align2::RIGHT_TOP, [0.0, 75.0])
         .order(egui::layers::Order::Tooltip);
 
-    display_errors(editor_app, &mut toasts);
-    top_bar::render_top_bar(
-        ui,
-        PROGRAM_NAME,
-        editor_app,
-        TopBarOptions::builder().build(),
-    );
-    menu_bar::render_menu_bar(&mut editor_app.app_data, ui, &mut toasts);
+    handle_toasts(ui_state, &mut toasts);
+    top_bar::render_top_bar(ui, PROGRAM_NAME, ui_state, TopBarOptions::builder().build());
+    menu_bar::render_menu_bar(ui_state, ui, &mut toasts);
 
-    if editor_app.app_data.saved_data.should_show_welcome_window {
-        viewports::welcome::show_welcome_window(editor_app, ui, frame);
+    if ui_state.should_show_welcome_window {
+        viewports::welcome::show_welcome_window(ui_state, ui, frame);
     }
 
     egui::CentralPanel::default()
@@ -52,4 +54,6 @@ pub fn ui_delegate(editor_app: &mut EditorApp, ui: &mut Ui, frame: &mut Frame) {
         });
 
     toasts.show(ui);
+
+    ui_state.per_frame_flags.reset();
 }

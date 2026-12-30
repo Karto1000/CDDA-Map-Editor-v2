@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use crate::cdda_data::store::CDDAData;
+use crate::toast::{ToastMessage, ToastType};
 
 #[derive(Debug, Clone)]
 pub enum Command {
@@ -8,6 +9,7 @@ pub enum Command {
 
 #[derive(Debug)]
 pub enum Event {
-    CDDADataLoaded(CDDAData),
-    ErrorOccurred(anyhow::Error),
+    CDDADataLoaded,
+    HideWelcomeWindow,
+    ShowToast(ToastMessage),
 }

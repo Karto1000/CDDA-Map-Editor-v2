@@ -62,7 +62,7 @@ pub struct ProjectSaver {
 }
 
 impl Save<Project> for ProjectSaver {
-    async fn save(&self, data: &Project) -> Result<(), SaveError> {
+    fn save(&self, data: &Project) -> Result<(), SaveError> {
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent)?;
         }

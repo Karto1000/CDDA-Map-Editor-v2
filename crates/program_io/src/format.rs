@@ -30,7 +30,7 @@ pub enum LoadError {
 }
 
 pub trait Save<T: Serialize + ?Sized> {
-    fn save(&self, data: &T) -> impl Future<Output = Result<(), SaveError>> + Send;
+    fn save(&self, data: &T) -> Result<(), SaveError>;
 }
 
 pub trait Load<T> {

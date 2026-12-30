@@ -1,6 +1,6 @@
 use crate::colors::DARK_BLUE;
 use crate::components::toggle_button::add_toggle_button;
-use crate::{TRANSPARENT_SPACER_IMAGE, colors, show_not_implemented_toast};
+use crate::{colors, show_not_implemented_toast, UiState, TRANSPARENT_SPACER_IMAGE};
 use eframe::emath::Align;
 use eframe::epaint::Margin;
 use egui::menu::{MenuButton, SubMenuButton};
@@ -253,13 +253,13 @@ fn edit_menu(ui: &mut Ui, toasts: &mut Toasts) {
     });
 }
 
-fn view_menu(ui: &mut Ui, app_data: &mut AppData, toasts: &mut Toasts) {
+fn view_menu(ui: &mut Ui, ui_state: &mut UiState, toasts: &mut Toasts) {
     add_menu_button(ui, tr!("menu.view.name"), |ui| {
         add_toggle_button(
             ui,
             tr!("menu.view.show_grid.name"),
             tr!("menu.view.show_grid.tooltip"),
-            &mut app_data.saved_data.config.is_grid_visible,
+            &mut ui_state.is_grid_visible,
         );
 
         add_blue_separator(ui);
@@ -316,7 +316,7 @@ fn help_menu(ui: &mut Ui, toasts: &mut Toasts) {
     });
 }
 
-pub fn render_menu_bar(app_data: &mut AppData, ui: &mut Ui, toasts: &mut Toasts) {
+pub fn render_menu_bar(ui_state: &mut UiState, ui: &mut Ui, toasts: &mut Toasts) {
     let menu_bar_frame = egui::Frame::side_top_panel(&ui.style())
         .inner_margin(Margin::symmetric(4, 0))
         .fill(colors::DARKER);
@@ -329,7 +329,7 @@ pub fn render_menu_bar(app_data: &mut AppData, ui: &mut Ui, toasts: &mut Toasts)
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     file_menu(ui, toasts);
                     edit_menu(ui, toasts);
-                    view_menu(ui, app_data, toasts);
+                    view_menu(ui, ui_state, toasts);
                     help_menu(ui, toasts);
                 })
             });

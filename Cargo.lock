@@ -3503,6 +3503,7 @@ dependencies = [
  "egui_extras",
  "glam",
  "image",
+ "log",
  "program_core",
  "rfd",
 ]

@@ -1,5 +1,6 @@
-use crate::EditorApp;
+use crate::UiState;
 use egui::Context;
+use log::info;
 use program_core::commands::Event;
 
 pub(crate) fn handle_window_resize(ctx: &Context) {
@@ -57,21 +58,24 @@ pub(crate) fn handle_window_resize(ctx: &Context) {
     }
 }
 
-fn process_events(editor_app: &mut EditorApp) {
-    match editor_app.event_rx.try_recv() {
+fn process_events(ui_state: &mut UiState) {
+    match ui_state.event_rx.try_recv() {
         Ok(e) => match e {
-            Event::CDDADataLoaded(d) => {
-                editor_app.app_data.cdda_data = Some(d);
+            Event::CDDADataLoaded => {
+                ui_state.cdda_data_loaded = true;
             },
-            Event::ErrorOccurred(e) => {
-                editor_app.error_queue.push_back(e);
+            Event::ShowToast(toast_message) => {
+                ui_state.toast_queue.push_back(toast_message);
+            },
+            Event::HideWelcomeWindow => {
+                ui_state.should_show_welcome_window = false;
             },
         },
         Err(_) => {},
     }
 }
 
-pub fn logic_delegate(editor_app: &mut EditorApp, ctx: &Context) {
+pub fn logic_delegate(ui_state: &mut UiState, ctx: &Context) {
     handle_window_resize(ctx);
-    process_events(editor_app);
+    process_events(ui_state);
 }

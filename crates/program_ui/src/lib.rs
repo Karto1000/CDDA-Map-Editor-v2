@@ -4,23 +4,23 @@ pub mod top_level_ui;
 pub(crate) mod viewports;
 pub(crate) mod world_render;
 
-use std::collections::VecDeque;
 use crate::top_level_logic::logic_delegate;
 use crate::top_level_ui::ui_delegate;
 use crate::world_render::init_shader;
 use crossbeam_channel::{Receiver, Sender};
 use eframe::emath::vec2;
 use eframe::epaint::text::{FontData, FontDefinitions};
-use eframe::epaint::{Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke};
+use eframe::epaint::{CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke};
 use eframe::{CreationContext, Frame, NativeOptions, Renderer};
 use egui::{
     ColorImage, Context, ImageSource, TextureHandle, TextureOptions, Theme, Ui, Visuals,
     include_image,
 };
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
-use program_core::app_data::AppData;
 use program_core::asset_path;
 use program_core::commands::{Command, Event};
+use program_core::toast::ToastMessage;
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 pub const ICON: &'static [u8] = include_bytes!(asset_path!("/app_icon/256x256.png"));
@@ -52,10 +52,10 @@ pub mod colors {
     pub const TEXT_DIM: Color32 = Color32::from_rgb(0x67, 0x67, 0x67);
 }
 
-pub fn init(cc: &CreationContext, editor_app: &EditorApp) {
+pub fn init(cc: &CreationContext) {
     init_theme(&cc.egui_ctx);
     init_i18n();
-    init_shader(cc, &editor_app.app_data);
+    init_shader(cc);
     egui_extras::install_image_loaders(&cc.egui_ctx);
 }
 
@@ -186,20 +186,33 @@ fn fonts() -> FontDefinitions {
     font_definitions
 }
 
-pub struct EditorApp {
-    app_data: AppData,
+/// Flags that are reset every frame
+/// Used to set some state in logic to be later displayed in the ui
+#[derive(Debug, Default)]
+struct PerFrameFlags {
+}
+
+impl PerFrameFlags {
+    pub fn reset(&mut self) {
+    }
+}
+
+pub struct UiState {
+    cdda_data_loaded: bool,
+    should_show_welcome_window: bool,
+    is_grid_visible: bool,
+    per_frame_flags: PerFrameFlags,
 
     command_tx: Sender<Command>,
     event_rx: Receiver<Event>,
-    
-    error_queue: VecDeque<anyhow::Error>,
+
+    toast_queue: VecDeque<ToastMessage>,
     welcome_bg_texture_handle: TextureHandle,
 }
 
-impl EditorApp {
+impl UiState {
     pub fn new(
-        cc: &CreationContext, 
-        app_data: AppData,
+        cc: &CreationContext,
         command_tx: Sender<Command>,
         event_rx: Receiver<Event>,
     ) -> Self {
@@ -214,16 +227,23 @@ impl EditorApp {
                 .load_texture("showcase-ultica", color_image, TextureOptions::default());
 
         Self {
-            app_data,
+            should_show_welcome_window: true,
+            cdda_data_loaded: false,
             command_tx,
             event_rx,
-            error_queue: Default::default(),
+            toast_queue: Default::default(),
             welcome_bg_texture_handle: bg_texture,
+            is_grid_visible: true,
+            per_frame_flags: PerFrameFlags::default(),
         }
+    }
+
+    pub fn set_should_show_welcome_window(&mut self, should_show_welcome: bool) {
+        self.should_show_welcome_window = should_show_welcome;
     }
 }
 
-impl eframe::App for EditorApp {
+impl eframe::App for UiState {
     fn logic(&mut self, ctx: &Context, frame: &mut Frame) {
         // Delegate function in program_ui
         logic_delegate(self, ctx);
