@@ -3507,7 +3507,9 @@ dependencies = [
  "log",
  "program_core",
  "program_io",
+ "rayon",
  "rfd",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

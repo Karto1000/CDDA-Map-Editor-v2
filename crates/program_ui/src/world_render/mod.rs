@@ -15,12 +15,18 @@ use egui_wgpu::wgpu::{BindGroupLayoutEntry, MultisampleState, PrimitiveState};
 use egui_wgpu::{CallbackResources, CallbackTrait, RenderState, ScreenDescriptor, wgpu};
 use glam::{Vec2, Vec4};
 use image::{DynamicImage, GenericImageView};
-use log::info;
+use log::{error, info};
 use program_core::asset_path;
+use program_core::tileset::tilesheet::Tileset;
+use rayon::iter::IntoParallelIterator;
+use rayon::iter::ParallelIterator;
 use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
-use std::fs;
-use std::path::PathBuf;
+use std::io::Read;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Instant;
+use thiserror::Error;
 
 #[repr(C)]
 #[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
@@ -64,182 +70,202 @@ const QUAD_INDICES: &[u16] = &[
     0, 2, 3, // Triangle 2
 ];
 
-struct ShaderResources {
-    pipeline: RenderPipeline,
-    bind_group: BindGroup,
-    vertex_buffer: Buffer,
-    index_buffer: Buffer,
-    uniform_buffer: Buffer,
-    textures: HashMap<TilesetImage, Texture>,
+pub struct ShaderResources {
+    pub pipeline: RenderPipeline,
+    pub bind_group: BindGroup,
+    pub vertex_buffer: Buffer,
+    pub index_buffer: Buffer,
+    pub uniform_buffer: Buffer,
+    pub textures: HashMap<TilesetImage, Texture>,
 }
 
 #[derive(Debug, Hash, Eq, PartialEq)]
-struct TilesetImage {
-    /// Where the image is on disk
-    path: PathBuf,
+pub struct TilesetImage {
+    /// The name of the image
+    name: String,
     /// Which part of the image it is if it was split due to size constraints
     part: u32,
 }
 
 impl Display for TilesetImage {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(format!("{}#{}", self.path.display(), self.part).as_str())
+        f.write_str(format!("{}#{}", self.name, self.part).as_str())
     }
 }
 
-fn init_textures(
-    wgpu_render_state: &RenderState,
-    ui_state: &UiState,
-) -> HashMap<TilesetImage, Texture> {
-    let cdda_path = match &ui_state.cdda_path {
-        Some(p) => p,
-        None => return HashMap::new(),
-    };
+#[derive(Debug, Error)]
+pub enum UploadTexturesError {
+    #[error(transparent)]
+    IoError(#[from] std::io::Error),
 
+    #[error(transparent)]
+    ImageError(#[from] image::ImageError),
+}
+
+pub fn upload_textures(
+    wgpu_render_state: &RenderState,
+    cdda_path: &Path,
+    loaded_tileset: Arc<Tileset>,
+) -> Result<HashMap<TilesetImage, Texture>, UploadTexturesError> {
     info!("Uploading tilesheet textures to the GPU");
 
     let limits = wgpu_render_state.device.limits();
 
-    let mut images: HashMap<TilesetImage, DynamicImage> = HashMap::new();
+    let texture_images = loaded_tileset.get_textures(cdda_path);
+    let now = Instant::now();
 
-    // if let Some(paths) = ui_state.loaded_tileset.get_texture_paths(cdda_path) {
-    //     for path in paths {
-    //         let bytes = fs::read(&path).unwrap();
-    //         let img = image::load_from_memory(bytes.as_slice()).unwrap();
-    //         let (w, h) = img.dimensions();
-    //
-    //         let max_size = limits.max_texture_dimension_2d;
-    //
-    //         // We need to check if the width or height is bigger than the allowed dimensions,
-    //         // and if it is, we need to split the image
-    //         if w > max_size && h > max_size {
-    //             info!(
-    //                 "Tilesheet image (at {}) width and height too big and exceeds device limits (w: {} > {}, h: {} > {}); Dividing image into parts",
-    //                 path.display(),
-    //                 w,
-    //                 max_size,
-    //                 h,
-    //                 max_size
-    //             );
-    //
-    //             // Both w and h exceed the dimensions
-    //             let parts_w = w.div_ceil(max_size);
-    //             let parts_h = h.div_ceil(max_size);
-    //
-    //             for part_h in 0..parts_h {
-    //                 for part_w in 0..parts_w {
-    //                     let cropped_image =
-    //                         img.crop_imm(part_w * max_size, part_h * max_size, max_size, max_size);
-    //                     images.insert(
-    //                         TilesetImage {
-    //                             path: path.clone(),
-    //                             part: part_h * parts_w + part_w,
-    //                         },
-    //                         cropped_image,
-    //                     );
-    //                 }
-    //             }
-    //         } else if w > max_size {
-    //             info!(
-    //                 "Tilesheet image (at {}) width too big and exceeds device limits ({} > {}); Dividing image into parts",
-    //                 path.display(),
-    //                 w,
-    //                 max_size
-    //             );
-    //
-    //             // Only w is too big
-    //             let parts = w.div_ceil(max_size);
-    //
-    //             for part in 0..parts {
-    //                 let cropped_image = img.crop_imm(part * max_size, 0, max_size, h);
-    //                 images.insert(
-    //                     TilesetImage {
-    //                         path: path.clone(),
-    //                         part,
-    //                     },
-    //                     cropped_image,
-    //                 );
-    //             }
-    //         } else if h > max_size {
-    //             info!(
-    //                 "Tilesheet image (at {}) height too big and exceeds device limits ({} > {}); Dividing image into parts",
-    //                 path.display(),
-    //                 h,
-    //                 max_size
-    //             );
-    //
-    //             // Only h is too big
-    //             let parts = h.div_ceil(max_size);
-    //
-    //             for part in 0..parts {
-    //                 let cropped_image = img.crop_imm(0, part * max_size, w, max_size);
-    //                 images.insert(
-    //                     TilesetImage {
-    //                         path: path.clone(),
-    //                         part,
-    //                     },
-    //                     cropped_image,
-    //                 );
-    //             }
-    //         } else {
-    //             images.insert(
-    //                 TilesetImage {
-    //                     path: path.clone(),
-    //                     part: 0,
-    //                 },
-    //                 img,
-    //             );
-    //         }
-    //     }
-    // }
-    //
+    let images: HashMap<TilesetImage, DynamicImage> = texture_images.into_par_iter()
+        .map(|mut texture_image| {
+            let mut buf: Vec<u8> = Vec::new();
+            texture_image.file.read_to_end(&mut buf)?;
+
+            let img = image::load_from_memory(buf.as_slice())?;
+            let (w, h) = img.dimensions();
+
+            let max_size = limits.max_texture_dimension_2d;
+
+            // We need to check if the width or height is bigger than the allowed dimensions,
+            // and if it is, we need to split the image
+            if w > max_size && h > max_size {
+                info!(
+                "Tilesheet image ({}) width and height too big and exceeds device limits (w: {} > {}, h: {} > {}); Dividing image into parts",
+                texture_image.name, w, max_size, h, max_size
+            );
+
+                // Both w and h exceed the dimensions
+                let parts_w = w.div_ceil(max_size);
+                let parts_h = h.div_ceil(max_size);
+
+                let mut vec = Vec::with_capacity(parts_w as usize * parts_h as usize);
+                for part_h in 0..parts_h {
+                    for part_w in 0..parts_w {
+                        let cropped_image =
+                            img.crop_imm(part_w * max_size, part_h * max_size, max_size, max_size);
+                        vec.push((
+                            TilesetImage {
+                                name: texture_image.name.clone(),
+                                part: part_h * parts_w + part_w,
+                            },
+                            cropped_image,
+                        ));
+                    }
+                }
+                Ok(vec)
+            } else if w > max_size {
+                info!(
+                "Tilesheet image ({}) width too big and exceeds device limits ({} > {}); Dividing image into parts",
+                texture_image.name, w, max_size
+            );
+
+                // Only w is too big
+                let parts = w.div_ceil(max_size);
+
+                let mut vec = Vec::with_capacity(parts as usize);
+                for part in 0..parts {
+                    let cropped_image = img.crop_imm(part * max_size, 0, max_size, h);
+                    vec.push((
+                        TilesetImage {
+                            name: texture_image.name.clone(),
+                            part,
+                        },
+                        cropped_image,
+                    ));
+                }
+                Ok(vec)
+            } else if h > max_size {
+                info!(
+                "Tilesheet image ({}) height too big and exceeds device limits ({} > {}); Dividing image into parts",
+                texture_image.name, h, max_size
+            );
+
+                // Only h is too big
+                let parts = h.div_ceil(max_size);
+
+                let mut vec = Vec::with_capacity(parts as usize);
+                for part in 0..parts {
+                    let cropped_image = img.crop_imm(0, part * max_size, w, max_size);
+                    vec.push((
+                        TilesetImage {
+                            name: texture_image.name.clone(),
+                            part,
+                        },
+                        cropped_image,
+                    ));
+                }
+                Ok(vec)
+            } else {
+               return  Ok(vec![(
+                    TilesetImage {
+                        name: texture_image.name.clone(),
+                        part: 0,
+                    },
+                    img,
+               )]);
+            }
+        })
+        .collect::<Result<Vec<_>, UploadTexturesError>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+
+    info!("{:?}", now.elapsed());
+
     let mut textures: HashMap<TilesetImage, Texture> = HashMap::new();
-    //
-    // for (label, image) in images {
-    //     info!("Uploading image {} to GPU Memory", label);
-    //
-    //     let (w, h) = image.dimensions();
-    //
-    //     let extent = wgpu::Extent3d {
-    //         width: w,
-    //         height: h,
-    //         depth_or_array_layers: 1,
-    //     };
-    //     let tex = wgpu_render_state
-    //         .device
-    //         .create_texture(&wgpu::TextureDescriptor {
-    //             label: Some(label.to_string().as_str()),
-    //             size: extent,
-    //             mip_level_count: 1,
-    //             sample_count: 1,
-    //             dimension: TextureDimension::D2,
-    //             format: TextureFormat::Rgba8UnormSrgb,
-    //             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-    //             view_formats: &[TextureFormat::Rgba8UnormSrgb],
-    //         });
-    //
-    //     wgpu_render_state.queue.write_texture(
-    //         tex.as_image_copy(),
-    //         &image.to_rgba8(),
-    //         wgpu::TexelCopyBufferLayout {
-    //             offset: 0,
-    //             bytes_per_row: Some(4 * w),
-    //             rows_per_image: Some(h),
-    //         },
-    //         extent,
-    //     );
-    //
-    //     textures.insert(label, tex);
-    // }
 
-    textures
+    let now = Instant::now();
+    for (label, image) in images {
+        info!("Uploading image {} to GPU Memory", label);
+
+        let (w, h) = image.dimensions();
+
+        let extent = wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        };
+        let tex = wgpu_render_state
+            .device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some(label.to_string().as_str()),
+                size: extent,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[TextureFormat::Rgba8UnormSrgb],
+            });
+
+        wgpu_render_state.queue.write_texture(
+            tex.as_image_copy(),
+            &image.to_rgba8(),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * w),
+                rows_per_image: Some(h),
+            },
+            extent,
+        );
+
+        textures.insert(label, tex);
+    }
+    info!("{:?}", now.elapsed());
+
+    Ok(textures)
 }
 
 pub(crate) fn init_shader(cc: &CreationContext, ui_state: &UiState) -> Option<()> {
     let wgpu_render_state = cc.wgpu_render_state.as_ref()?;
     let device = &wgpu_render_state.device;
 
-    let textures = init_textures(&wgpu_render_state, ui_state);
+    let textures = match &ui_state.cdda_path {
+        Some(p) => upload_textures(&wgpu_render_state, p, Arc::clone(&ui_state.loaded_tileset))
+            .unwrap_or_else(|e| {
+                error!("{}", e);
+                HashMap::new()
+            }),
+        None => HashMap::new(),
+    };
 
     let grid_shader = device.create_shader_module(ShaderModuleDescriptor {
         label: Some("grid shader"),

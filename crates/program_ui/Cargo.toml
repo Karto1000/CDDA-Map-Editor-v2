@@ -24,6 +24,8 @@ rfd.workspace = true
 crossbeam-channel.workspace = true
 anyhow.workspace = true
 log.workspace = true
+thiserror.workspace = true
+rayon.workspace = true
 
 [features]
 set_max_texture_dimensions = []

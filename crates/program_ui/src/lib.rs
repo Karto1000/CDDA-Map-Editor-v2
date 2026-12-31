@@ -32,6 +32,7 @@ use std::collections::VecDeque;
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::Arc;
+use egui_wgpu::RenderState;
 
 pub const ICON: &'static [u8] = include_bytes!(asset_path!("/app_icon/256x256.png"));
 pub const UNIFONT_DATA: &'static [u8] = include_bytes!(asset_path!("fonts/unifont.ttf"));
@@ -237,6 +238,8 @@ impl PerFrameFlags {
 }
 
 pub struct UiState {
+    render_state: RenderState,
+
     cdda_data_loaded: bool,
     should_show_welcome_window: bool,
     is_grid_visible: bool,
@@ -271,6 +274,7 @@ impl UiState {
                 .load_texture("showcase-ultica", color_image, TextureOptions::default());
 
         Self {
+            render_state: cc.wgpu_render_state.clone().expect("WGPU to be enabled"),
             selectable_tilesets: Vec::new(),
             should_show_welcome_window: true,
             cdda_data_loaded: false,

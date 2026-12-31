@@ -10,7 +10,7 @@ use std::sync::{Arc, LazyLock};
 
 const FALLBACK_TILESHEET_CONFIG: &'static [u8] =
     include_bytes!(asset_path!("fallback_tileset/tile_config.json"));
-const FALLBACK_TILESHEET_IMAGE: &'static [u8] =
+pub const FALLBACK_TILESHEET_IMAGE: &'static [u8] =
     include_bytes!(asset_path!("fallback_tileset/fallback.png"));
 
 pub static FALLBACK_TILESET: LazyLock<Arc<Tileset>> = LazyLock::new(|| {

@@ -1,12 +1,17 @@
 use crate::app_data::SelectableTileset;
-use crate::tileset::fallback::{FALLBACK_TILE_MAPPING, FallbackSpriteIndex};
+use crate::tileset::fallback::{
+    FALLBACK_TILE_MAPPING, FALLBACK_TILESHEET_IMAGE, FallbackSpriteIndex,
+};
 use crate::tileset::sprites::{FgBgIds, SingleSprite, Sprite};
 use crate::tileset::tile_config::{AdditionalTile, AdditionalTileId, TileConfig, TileEntry};
 use cdda_lib::types::CDDAIdentifier;
 use derive_more::Deref;
+use log::error;
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::fs::File;
+use std::io::{Cursor, Read};
+use std::path::Path;
 
 #[derive(Deref, Clone, Debug, Deserialize, Default, Eq, PartialEq, Hash)]
 #[deref(forward)]
@@ -18,6 +23,11 @@ pub struct Tileset {
     tile_lookup: HashMap<TilesheetCDDAId, Sprite>,
     fallback_lookup: HashMap<String, FallbackSpriteIndex>,
     tile_config: TileConfig,
+}
+
+pub struct TilesheetTextureImage {
+    pub file: Box<dyn Read + Send>,
+    pub name: String,
 }
 
 impl Tileset {
@@ -113,19 +123,37 @@ impl Tileset {
         self.tile_lookup.get(id)
     }
 
-    pub fn get_texture_paths(&self, cdda_path: &Path) -> Option<Vec<PathBuf>> {
-        Some(
-            self.tile_config
-                .tilesheets
-                .iter()
-                .map(|ts| {
-                    cdda_path
-                        .join("gfx")
-                        .join(self.name.to_string().clone())
-                        .join(ts.file.clone())
-                })
-                .collect(),
-        )
+    pub fn get_textures(&self, cdda_path: &Path) -> Vec<TilesheetTextureImage> {
+        match &self.name {
+            SelectableTileset::Ascii => {
+                vec![TilesheetTextureImage {
+                    file: Box::new(Cursor::new(FALLBACK_TILESHEET_IMAGE)) as Box<dyn Read + Send>,
+                    name: SelectableTileset::Ascii.to_string(),
+                }]
+            },
+            SelectableTileset::Other(t) => {
+                let mut files: Vec<TilesheetTextureImage> = Vec::new();
+
+                for tilesheet in self.tile_config.tilesheets.iter() {
+                    let path = cdda_path.join("gfx").join(t).join(tilesheet.file.clone());
+
+                    let file = match File::open(path) {
+                        Ok(f) => f,
+                        Err(e) => {
+                            error!("{}", e);
+                            continue;
+                        },
+                    };
+
+                    files.push(TilesheetTextureImage {
+                        file: Box::new(file),
+                        name: tilesheet.file.clone(),
+                    });
+                }
+
+                files
+            },
+        }
     }
 }
 
