@@ -4,13 +4,13 @@ use eframe::epaint::PaintCallbackInfo;
 use eframe::wgpu;
 use eframe::wgpu::util::{BufferInitDescriptor, DeviceExt};
 use eframe::wgpu::{
-    AddressMode, BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferAddress, BufferBindingType,
-    CommandBuffer, CommandEncoder, Device, FilterMode, FragmentState, MultisampleState,
-    PipelineLayoutDescriptor, PrimitiveState, Queue, RenderPass, RenderPipeline,
-    RenderPipelineDescriptor, ShaderModuleDescriptor, ShaderSource, ShaderStages, Texture,
-    TextureDimension, TextureFormat, VertexBufferLayout, VertexState, VertexStepMode,
-    vertex_attr_array,
+    AddressMode, BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType, Buffer,
+    BufferAddress, BufferBindingType, ColorTargetState, CommandBuffer, CommandEncoder, Device,
+    FilterMode, FragmentState, MultisampleState, PipelineLayoutDescriptor, PrimitiveState, Queue,
+    RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, ShaderSource,
+    ShaderStages, Texture, TextureDimension, TextureFormat, VertexBufferLayout, VertexState,
+    VertexStepMode, vertex_attr_array,
 };
 use egui::{Sense, Ui};
 use egui_wgpu::{CallbackResources, CallbackTrait, RenderState, ScreenDescriptor};
@@ -18,15 +18,15 @@ use glam::Vec2;
 use image::{DynamicImage, GenericImageView};
 use log::{error, info};
 use program_core::asset_path;
-use program_core::tileset::tilesheet::Tileset;
+use program_core::tileset::sprites::Sprite;
+use program_core::tileset::tilesheet::TilesheetTextureImage;
+use program_core::toast::ToastMessage;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
 use std::io::Read;
-use std::path::Path;
 use std::sync::Arc;
 use thiserror::Error;
-use program_core::tileset::sprites::Sprite;
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct TilesetImage {
@@ -51,16 +51,13 @@ pub enum UploadTexturesError {
     ImageError(#[from] image::ImageError),
 }
 
-pub(crate) fn upload_textures(
+pub(crate) fn upload_textures_to_gpu(
+    texture_images: Vec<TilesheetTextureImage>,
     wgpu_render_state: &RenderState,
-    cdda_path: &Path,
-    loaded_tileset: Arc<Tileset>,
 ) -> Result<HashMap<TilesetImage, Texture>, UploadTexturesError> {
     info!("Uploading tilesheet textures to the GPU");
 
     let limits = wgpu_render_state.device.limits();
-
-    let texture_images = loaded_tileset.get_textures(cdda_path);
 
     let images: HashMap<TilesetImage, DynamicImage> = texture_images.into_par_iter()
         .map(|mut texture_image| {
@@ -142,13 +139,13 @@ pub(crate) fn upload_textures(
                 }
                 Ok(vec)
             } else {
-               return  Ok(vec![(
+                return Ok(vec![(
                     TilesetImage {
                         name: texture_image.name.clone(),
                         part: 0,
                     },
                     img,
-               )]);
+                )]);
             }
         })
         .collect::<Result<Vec<_>, UploadTexturesError>>()?
@@ -253,6 +250,8 @@ pub(crate) struct MapPipeline {
 
     pub bind_groups: HashMap<TilesetImage, BindGroup>,
     pub instance_buffers: HashMap<TilesetImage, Buffer>,
+    pub sampler: wgpu::Sampler,
+    pub bind_group_layout: BindGroupLayout,
 
     pub vertex_buffer: Buffer,
     pub index_buffer: Buffer,
@@ -261,175 +260,189 @@ pub(crate) struct MapPipeline {
     pub instance_data: HashMap<TilesetImage, Vec<InstanceData>>,
 }
 
-pub(crate) fn add_instance(sprite: Sprite) {
-}
+impl MapPipeline {
+    pub(crate) fn new(device: &Device, target_format: ColorTargetState) -> MapPipeline {
+        let map_shader = device.create_shader_module(ShaderModuleDescriptor {
+            label: Some("map shader"),
+            source: ShaderSource::Wgsl(include_str!(asset_path!("shaders/map.wgsl")).into()),
+        });
 
-pub(crate) fn create_map_pipeline(
-    wgpu_render_state: &RenderState,
-    device: &Device,
-    ui_state: &UiState,
-) -> MapPipeline {
-    let textures = match &ui_state.cdda_path {
-        Some(p) => upload_textures(&wgpu_render_state, p, Arc::clone(&ui_state.loaded_tileset))
-            .unwrap_or_else(|e| {
-                error!("{}", e);
-                HashMap::new()
-            }),
-        None => HashMap::new(),
-    };
-
-    let map_shader = device.create_shader_module(ShaderModuleDescriptor {
-        label: Some("map shader"),
-        source: ShaderSource::Wgsl(include_str!(asset_path!("shaders/map.wgsl")).into()),
-    });
-
-    let bind_group_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("map bind group layout"),
-        entries: &[
-            BindGroupLayoutEntry {
-                binding: 0,
-                visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
-                ty: BindingType::Buffer {
-                    ty: BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            // The tilesheet texture
-            BindGroupLayoutEntry {
-                binding: 1,
-                visibility: ShaderStages::FRAGMENT,
-                ty: BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            // The tilesheet texture sampler
-            BindGroupLayoutEntry {
-                binding: 2,
-                visibility: ShaderStages::FRAGMENT,
-                ty: BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-        ],
-    });
-
-    let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
-        label: Some("map pipeline layout"),
-        bind_group_layouts: &[Some(&bind_group_layout)],
-        immediate_size: 0,
-    });
-
-    let vertex_buffer = device.create_buffer_init(&BufferInitDescriptor {
-        label: Some("grid vertex buffer"),
-        contents: bytemuck::cast_slice(TILE_QUAD_VERTICES),
-        usage: wgpu::BufferUsages::VERTEX,
-    });
-
-    let index_buffer = device.create_buffer_init(&BufferInitDescriptor {
-        label: Some("grid index buffer"),
-        contents: bytemuck::cast_slice(TILE_QUAD_INDICES),
-        usage: wgpu::BufferUsages::INDEX,
-    });
-
-    let uniform_buffer = device.create_buffer_init(&BufferInitDescriptor {
-        label: Some("map uniform buffer"),
-        contents: &[0; size_of::<Uniforms>()],
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    });
-
-    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some("map tilesheet sampler"),
-        address_mode_u: AddressMode::ClampToEdge,
-        address_mode_v: AddressMode::ClampToEdge,
-        mag_filter: FilterMode::Nearest,
-        min_filter: FilterMode::Nearest,
-        ..Default::default()
-    });
-
-    let mut bind_groups = HashMap::new();
-    let mut instance_buffers = HashMap::new();
-    let mut instance_data = HashMap::new();
-
-    for (tileset_image, texture) in textures.iter() {
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-
-        let bind_group = device.create_bind_group(&BindGroupDescriptor {
-            label: Some(format!("{} map bind group", tileset_image).as_str()),
-            layout: &bind_group_layout,
+        let bind_group_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("map bind group layout"),
             entries: &[
-                BindGroupEntry {
+                BindGroupLayoutEntry {
                     binding: 0,
-                    resource: uniform_buffer.as_entire_binding(),
+                    visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
+                    ty: BindingType::Buffer {
+                        ty: BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
                 },
-                BindGroupEntry {
+                // The tilesheet texture
+                BindGroupLayoutEntry {
                     binding: 1,
-                    resource: BindingResource::TextureView(&view),
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
                 },
-                BindGroupEntry {
+                // The tilesheet texture sampler
+                BindGroupLayoutEntry {
                     binding: 2,
-                    resource: BindingResource::Sampler(&sampler),
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
                 },
             ],
         });
 
-        let instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some(format!("{} map buffer descriptor", tileset_image).as_str()),
-            size: (10000 * size_of::<InstanceData>()) as u64,
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
+        let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("map pipeline layout"),
+            bind_group_layouts: &[Some(&bind_group_layout)],
+            immediate_size: 0,
         });
 
-        bind_groups.insert(tileset_image.clone(), bind_group);
-        instance_buffers.insert(tileset_image.clone(), instance_buffer);
-        instance_data.insert(tileset_image.clone(), vec![]);
+        let vertex_buffer = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("grid vertex buffer"),
+            contents: bytemuck::cast_slice(TILE_QUAD_VERTICES),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+
+        let index_buffer = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("grid index buffer"),
+            contents: bytemuck::cast_slice(TILE_QUAD_INDICES),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+
+        let uniform_buffer = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("map uniform buffer"),
+            contents: &[0; size_of::<Uniforms>()],
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("map tilesheet sampler"),
+            address_mode_u: AddressMode::ClampToEdge,
+            address_mode_v: AddressMode::ClampToEdge,
+            mag_filter: FilterMode::Nearest,
+            min_filter: FilterMode::Nearest,
+            ..Default::default()
+        });
+
+        let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("map pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: VertexState {
+                module: &map_shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[
+                    Some(VertexBufferLayout {
+                        array_stride: size_of::<VertexData>() as BufferAddress,
+                        step_mode: VertexStepMode::Vertex,
+                        attributes: &vertex_attr_array![0 => Float32x2, 1 => Float32x2],
+                    }),
+                    Some(VertexBufferLayout {
+                        array_stride: size_of::<InstanceData>() as BufferAddress,
+                        step_mode: VertexStepMode::Instance,
+                        attributes: &vertex_attr_array![2 => Float32x2, 3 => Float32x2, 4 => Float32x2],
+                    }),
+                ],
+            },
+            fragment: Some(FragmentState {
+                module: &map_shader,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &[Some(target_format)],
+            }),
+            primitive: PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+
+        MapPipeline {
+            textures: Default::default(),
+            sampler,
+            bind_group_layout,
+            pipeline,
+            bind_groups: Default::default(),
+            vertex_buffer,
+            index_buffer,
+            uniform_buffer,
+            instance_buffers: Default::default(),
+            instance_data: Default::default(),
+        }
     }
 
-    let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some("map pipeline"),
-        layout: Some(&pipeline_layout),
-        vertex: VertexState {
-            module: &map_shader,
-            entry_point: Some("vs_main"),
-            compilation_options: Default::default(),
-            buffers: &[
-                Some(VertexBufferLayout {
-                    array_stride: size_of::<VertexData>() as BufferAddress,
-                    step_mode: VertexStepMode::Vertex,
-                    attributes: &vertex_attr_array![0 => Float32x2, 1 => Float32x2],
-                }),
-                Some(VertexBufferLayout {
-                    array_stride: size_of::<InstanceData>() as BufferAddress,
-                    step_mode: VertexStepMode::Instance,
-                    attributes: &vertex_attr_array![2 => Float32x2, 3 => Float32x2, 4 => Float32x2],
-                }),
-            ],
-        },
-        fragment: Some(FragmentState {
-            module: &map_shader,
-            entry_point: Some("fs_main"),
-            compilation_options: Default::default(),
-            targets: &[Some(wgpu_render_state.target_format.into())],
-        }),
-        primitive: PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    });
+    pub(crate) fn set_textures(
+        &mut self,
+        device: &Device,
+        textures: HashMap<TilesetImage, Texture>,
+    ) {
+        let (bind_groups, instance_buffers, instance_data) =
+            self.create_data_from_textures(device, &textures);
 
-    MapPipeline {
-        textures,
-        pipeline,
-        bind_groups,
-        instance_buffers,
-        vertex_buffer,
-        index_buffer,
-        uniform_buffer,
-        instance_data,
+        self.bind_groups = bind_groups;
+        self.instance_buffers = instance_buffers;
+        self.instance_data = instance_data;
+        self.textures = textures;
+    }
+
+    fn create_data_from_textures(
+        &self,
+        device: &Device,
+        textures: &HashMap<TilesetImage, Texture>,
+    ) -> (
+        HashMap<TilesetImage, BindGroup>,
+        HashMap<TilesetImage, Buffer>,
+        HashMap<TilesetImage, Vec<InstanceData>>,
+    ) {
+        let mut bind_groups = HashMap::new();
+        let mut instance_buffers = HashMap::new();
+        let mut instance_data = HashMap::new();
+
+        for (tileset_image, texture) in textures.iter() {
+            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+            let bind_group = device.create_bind_group(&BindGroupDescriptor {
+                label: Some(format!("{} map bind group", tileset_image).as_str()),
+                layout: &self.bind_group_layout,
+                entries: &[
+                    BindGroupEntry {
+                        binding: 0,
+                        resource: self.uniform_buffer.as_entire_binding(),
+                    },
+                    BindGroupEntry {
+                        binding: 1,
+                        resource: BindingResource::TextureView(&view),
+                    },
+                    BindGroupEntry {
+                        binding: 2,
+                        resource: BindingResource::Sampler(&self.sampler),
+                    },
+                ],
+            });
+
+            let instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(format!("{} map buffer descriptor", tileset_image).as_str()),
+                size: (10000 * size_of::<InstanceData>()) as u64,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+
+            bind_groups.insert(tileset_image.clone(), bind_group);
+            instance_buffers.insert(tileset_image.clone(), instance_buffer);
+            instance_data.insert(tileset_image.clone(), vec![]);
+        }
+
+        (bind_groups, instance_buffers, instance_data)
     }
 }
 
@@ -499,7 +512,7 @@ impl CallbackTrait for MapCallback {
 
 pub(crate) fn render(ui: &mut Ui) {
     let available_size = ui.available_size();
-    let (rect, response) = ui.allocate_exact_size(available_size, Sense::click_and_drag());
+    let (rect, _) = ui.allocate_exact_size(available_size, Sense::click_and_drag());
 
     ui.painter().add(egui_wgpu::Callback::new_paint_callback(
         rect,

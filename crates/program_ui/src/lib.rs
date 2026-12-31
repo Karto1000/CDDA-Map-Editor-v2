@@ -17,6 +17,7 @@ use egui::{
     include_image,
 };
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
+use egui_wgpu::RenderState;
 use log::{error, info, warn};
 use program_core::__tileset::data::FALLBACK_TILE_MAPPING;
 use program_core::app_data::{DEFAULT_TILESET, SavedData, SelectableTileset};
@@ -32,7 +33,6 @@ use std::collections::VecDeque;
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::Arc;
-use egui_wgpu::RenderState;
 
 pub const ICON: &'static [u8] = include_bytes!(asset_path!("/app_icon/256x256.png"));
 pub const UNIFONT_DATA: &'static [u8] = include_bytes!(asset_path!("fonts/unifont.ttf"));
@@ -228,22 +228,20 @@ fn fonts() -> FontDefinitions {
     font_definitions
 }
 
-/// Flags that are reset every frame
-/// Used to set some state in logic to be later displayed in the ui
-#[derive(Debug, Default)]
-struct PerFrameFlags {}
-
-impl PerFrameFlags {
-    pub fn reset(&mut self) {}
+#[derive(Debug, Clone)]
+pub enum UiTask {
+    UpdateGPUTextures,
 }
 
 pub struct UiState {
     render_state: RenderState,
 
+    /// A list of tasks that are set in the logic step and later handled by the ui
+    ui_tasks: VecDeque<UiTask>,
+
     cdda_data_loaded: bool,
     should_show_welcome_window: bool,
     is_grid_visible: bool,
-    per_frame_flags: PerFrameFlags,
 
     selectable_tilesets: Vec<String>,
     loaded_tileset: Arc<Tileset>,
@@ -284,9 +282,13 @@ impl UiState {
             toast_queue: Default::default(),
             welcome_bg_texture_handle: bg_texture,
             is_grid_visible: true,
-            per_frame_flags: PerFrameFlags::default(),
             loaded_tileset: Arc::clone(&*FALLBACK_TILESET),
+            ui_tasks: Default::default(),
         }
+    }
+    
+    pub fn add_task(&mut self, task: UiTask) {
+        self.ui_tasks.push_back(task);
     }
 
     pub fn set_should_show_welcome_window(&mut self, should_show_welcome: bool) {

@@ -24,7 +24,7 @@ pub(crate) fn init_pipelines(cc: &CreationContext, ui_state: &UiState) -> Option
     let device = &wgpu_render_state.device;
 
     let grid_pipeline = grid::create_grid_shader(&wgpu_render_state, device);
-    let map_pipeline = map::create_map_pipeline(&wgpu_render_state, &device, ui_state);
+    let map_pipeline = MapPipeline::new(device, wgpu_render_state.target_format.into());
 
     wgpu_render_state
         .renderer
