@@ -439,7 +439,13 @@ impl MapPipeline {
 
             bind_groups.insert(tileset_image.clone(), bind_group);
             instance_buffers.insert(tileset_image.clone(), instance_buffer);
-            instance_data.insert(tileset_image.clone(), vec![]);
+            instance_data.insert(tileset_image.clone(), vec![
+                InstanceData {
+                    position: Vec2::ZERO,
+                    sprite_uv: Vec2::new(10. / 160., 0.0),
+                    sprite_size: Vec2::new(10. / 160., 10. / 2560.),
+                }
+            ]);
         }
 
         (bind_groups, instance_buffers, instance_data)

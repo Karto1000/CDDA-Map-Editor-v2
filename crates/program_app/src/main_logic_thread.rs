@@ -4,7 +4,7 @@ use log::{error, info, warn};
 use program_core::app_data::{AppData, SavedData, SelectableTileset};
 use program_core::cdda_data::store::CDDAData;
 use program_core::commands::{Command, Event};
-use program_core::tileset::fallback::{FALLBACK_TILESET, get_fallback_tileset};
+use program_core::tileset::fallback::FALLBACK_TILESET;
 use program_core::tileset::tile_config::TILE_CONFIG_FILE_NAME;
 use program_core::tileset::tilesheet::Tileset;
 use program_core::toast::ToastMessage;
@@ -16,7 +16,7 @@ use program_io::tileset::reader::TileConfigReader;
 use std::fs::File;
 use std::io;
 use std::path::Path;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 use thiserror::Error;
 
 fn send_event(tx: &Sender<Event>, event: Event) {
@@ -49,7 +49,8 @@ pub fn start(
             match load_cdda_data(&mut app_data, d.as_path(), &event_tx) {
                 Ok(c) => {
                     app_data.saved_data.config.cdda_path = Some(d.clone());
-                    app_data.cdda_data = Some(c)
+                    app_data.cdda_data = Some(c);
+                    send_event(&event_tx, Event::CDDADataLoaded { path: d.clone() });
                 },
                 Err(e) => {
                     error!("{}", e);

@@ -6,7 +6,7 @@ use eframe::Frame;
 use eframe::emath::Align;
 use egui::{Id, Layout, Ui, emath};
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
-use log::error;
+use log::{error, info};
 use program_core::toast::{ToastMessage, ToastType};
 use std::collections::HashMap;
 

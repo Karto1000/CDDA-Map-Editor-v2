@@ -8,7 +8,7 @@ use egui::text::LayoutJob;
 use egui::{Button, FontSelection, Image, IntoAtoms, Layout, OpenUrl, RichText, Ui, include_image};
 use egui_i18n::tr;
 use egui_toast::Toasts;
-use program_core::app_data::{DEFAULT_TILESET, SelectableTileset};
+use program_core::app_data::SelectableTileset;
 use program_core::asset_path;
 use program_core::commands::{Command, send_command};
 
@@ -46,13 +46,16 @@ fn underline_first_char(ui: &mut Ui, text: impl Into<String>) -> LayoutJob {
 
 fn add_menu_button<'a, R>(
     ui: &mut Ui,
+    enabled: bool,
     name: impl IntoAtoms<'a>,
     content: impl FnOnce(&mut Ui) -> R,
 ) {
     let button = Button::new(name).min_size(MENU_BUTTON_SIZE);
-    MenuButton::from_button(button).ui(ui, |ui| {
-        ui.set_min_width(215.);
-        content(ui)
+    ui.add_enabled_ui(enabled, |ui| {
+        MenuButton::from_button(button).ui(ui, |ui| {
+            ui.set_min_width(215.);
+            content(ui)
+        })
     });
 }
 
@@ -72,9 +75,9 @@ fn add_sub_menu_button(ui: &mut Ui, name: impl Into<String>, content: impl FnOnc
     SubMenuButton::from_button(open_recent_button).ui(ui, content);
 }
 
-fn file_menu(ui: &mut Ui, toasts: &mut Toasts) {
+fn file_menu(ui: &mut Ui, ui_state: &UiState, toasts: &mut Toasts) {
     let title = underline_first_char(ui, tr!("menu.file.name"));
-    add_menu_button(ui, title, |ui| {
+    add_menu_button(ui, ui_state.cdda_data_loaded, title, |ui| {
         // TODO: Use a shortcuts map here instead of hardcoding everything
         let new_button =
             Button::image_and_text(TRANSPARENT_SPACER_IMAGE, tr!("menu.file.new.name"))
@@ -187,9 +190,9 @@ fn file_menu(ui: &mut Ui, toasts: &mut Toasts) {
     });
 }
 
-fn edit_menu(ui: &mut Ui, toasts: &mut Toasts) {
+fn edit_menu(ui: &mut Ui, ui_state: &UiState, toasts: &mut Toasts) {
     let title = underline_first_char(ui, tr!("menu.edit.name"));
-    add_menu_button(ui, title, |ui| {
+    add_menu_button(ui, ui_state.cdda_data_loaded, title, |ui| {
         let undo_button =
             Button::image_and_text(TRANSPARENT_SPACER_IMAGE, tr!("menu.edit.undo.name"))
                 .shortcut_text("Ctrl+z");
@@ -300,7 +303,7 @@ fn edit_menu(ui: &mut Ui, toasts: &mut Toasts) {
 
 fn view_menu(ui: &mut Ui, ui_state: &mut UiState, toasts: &mut Toasts) {
     let title = underline_first_char(ui, tr!("menu.view.name"));
-    add_menu_button(ui, title, |ui| {
+    add_menu_button(ui, ui_state.cdda_data_loaded, title, |ui| {
         add_toggle_button(
             ui,
             tr!("menu.view.show_grid.name"),
@@ -353,7 +356,7 @@ fn view_menu(ui: &mut Ui, ui_state: &mut UiState, toasts: &mut Toasts) {
 
 fn help_menu(ui: &mut Ui, toasts: &mut Toasts) {
     let title = underline_first_char(ui, tr!("menu.help.name"));
-    add_menu_button(ui, title, |ui| {
+    add_menu_button(ui, true, title, |ui| {
         let editor_github_button =
             Button::image_and_text(TRANSPARENT_SPACER_IMAGE, tr!("menu.help.github.name"));
         if ui
@@ -406,8 +409,8 @@ pub fn render_menu_bar(ui: &mut Ui, ui_state: &mut UiState, toasts: &mut Toasts)
         .show(ui, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    file_menu(ui, toasts);
-                    edit_menu(ui, toasts);
+                    file_menu(ui, ui_state, toasts);
+                    edit_menu(ui, ui_state, toasts);
                     view_menu(ui, ui_state, toasts);
                     help_menu(ui, toasts);
                 })
