@@ -1,10 +1,11 @@
 use crate::UiState;
-use crate::world_render::{ShaderResources, upload_textures};
+use crate::world_render::ShaderResources;
 use egui::Context;
+use log::error;
 use program_core::commands::Event;
 use program_core::toast::ToastMessage;
 use std::sync::Arc;
-use log::error;
+use crate::world_render::map::upload_textures;
 
 pub(crate) fn handle_window_resize(ctx: &Context) {
     // Don't allow resizing if the window is maximized
@@ -80,25 +81,26 @@ fn process_events(ui_state: &mut UiState, ctx: &Context) {
             Event::TilesetChanged(t) => {
                 ui_state.loaded_tileset = Arc::clone(&t);
 
-                if let Some(p) = &ui_state.cdda_path {
-                    ui_state
-                        .toast_queue
-                        .push_back(ToastMessage::info("Uploading tileset textures to the GPU"));
-                    match upload_textures(&ui_state.render_state, p, t) {
-                        Ok(t) => {
-                            let mut write = ui_state.render_state.renderer.write();
-                            let res = write
-                                .callback_resources
-                                .get_mut::<ShaderResources>()
-                                .expect("To Exist");
-                            res.textures = t;
-                        },
-                        Err(e) => {
-                            ui_state.toast_queue.push_back(ToastMessage::error(e.to_string()));
-                            error!("{}", e);
-                        },
-                    }
-                }
+                // TODO: Move into function in ui and not do this in logic
+                // if let Some(p) = &ui_state.cdda_path {
+                //     ui_state
+                //         .toast_queue
+                //         .push_back(ToastMessage::info("Uploading tileset textures to the GPU"));
+                //     match upload_textures(&ui_state.render_state, p, t) {
+                //         Ok(t) => {
+                //             let mut write = ui_state.render_state.renderer.write();
+                //             let res = write
+                //                 .callback_resources
+                //                 .get_mut::<ShaderResources>()
+                //                 .expect("To Exist");
+                //             res.textures = t;
+                //         },
+                //         Err(e) => {
+                //             ui_state.toast_queue.push_back(ToastMessage::error(e.to_string()));
+                //             error!("{}", e);
+                //         },
+                //     }
+                // }
             },
         };
     }

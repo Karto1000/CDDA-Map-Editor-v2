@@ -6,7 +6,7 @@ pub(crate) mod world_render;
 
 use crate::top_level_logic::logic_delegate;
 use crate::top_level_ui::ui_delegate;
-use crate::world_render::init_shader;
+use crate::world_render::init_pipelines;
 use crossbeam_channel::{Receiver, Sender};
 use eframe::emath::vec2;
 use eframe::epaint::text::{FontData, FontDefinitions};
@@ -66,7 +66,7 @@ pub mod colors {
 pub fn init(cc: &CreationContext, ui_state: &UiState) {
     init_theme(&cc.egui_ctx);
     init_i18n();
-    init_shader(cc, ui_state);
+    init_pipelines(cc, ui_state);
     egui_extras::install_image_loaders(&cc.egui_ctx);
 }
 
