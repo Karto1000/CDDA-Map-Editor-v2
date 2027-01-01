@@ -1,28 +1,51 @@
 use crate::app_data::SelectableTileset;
-use crate::tileset::fallback::{
-    FALLBACK_TILE_MAPPING, FALLBACK_TILESHEET_IMAGE, FallbackSpriteIndex,
-};
+use crate::tileset::fallback::{FALLBACK_TILE_MAPPING, FallbackSpriteIndex};
 use crate::tileset::sprites::{FgBgIds, SingleSprite, Sprite};
-use crate::tileset::tile_config::{AdditionalTile, AdditionalTileId, TileConfig, TileEntry};
+use crate::tileset::tile_config::{
+    AdditionalTile, AdditionalTileId, SpriteIndex, TileConfig, TileEntry,
+};
 use cdda_lib::types::CDDAIdentifier;
 use derive_more::Deref;
-use log::error;
+use glam::UVec2;
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::{Cursor, Read};
-use std::path::Path;
+use std::fmt::Debug;
+use std::io::Read;
+use std::range::Range;
+
+pub trait TilesetDirectoryDescriptor: Debug + Send + Sync {
+    fn get_size_of_texture(&self, filename: &str) -> Result<UVec2, anyhow::Error>;
+    fn get_tile_config(&self) -> Result<TileConfig, anyhow::Error>;
+    fn get_textures(
+        &self,
+        tile_config: &TileConfig,
+    ) -> Result<Vec<TilesheetTextureImage>, anyhow::Error>;
+}
+
+#[derive(Debug, Default)]
+pub struct IdRanges {
+    mapping: Vec<(Range<u32>, String)>,
+}
+
+impl IdRanges {
+    pub fn add(&mut self, range: Range<u32>, texture_name: String) {
+        self.mapping.push((range, texture_name));
+        self.mapping.sort_by(|v1, v2| v1.0.start.cmp(&v2.0.start));
+    }
+}
 
 #[derive(Deref, Clone, Debug, Deserialize, Default, Eq, PartialEq, Hash)]
 #[deref(forward)]
 pub struct TilesheetCDDAId(pub CDDAIdentifier);
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Tileset {
     name: SelectableTileset,
     tile_lookup: HashMap<TilesheetCDDAId, Sprite>,
     fallback_lookup: HashMap<String, FallbackSpriteIndex>,
     tile_config: TileConfig,
+    id_map: IdRanges,
+    directory_descriptor: Box<dyn TilesetDirectoryDescriptor>,
 }
 
 pub struct TilesheetTextureImage {
@@ -31,11 +54,32 @@ pub struct TilesheetTextureImage {
 }
 
 impl Tileset {
-    pub fn new(name: SelectableTileset, tile_config: TileConfig) -> Self {
+    pub fn new(
+        name: SelectableTileset,
+        directory_descriptor: impl TilesetDirectoryDescriptor + 'static,
+    ) -> Result<Self, anyhow::Error> {
         let mut tile_lookup: HashMap<TilesheetCDDAId, Sprite> = HashMap::new();
         let mut fallback_lookup = HashMap::new();
 
+        let tile_config = directory_descriptor.get_tile_config()?;
+        let mut id_map = IdRanges::default();
+
+        let start_index: u32 = 0;
         for tilesheets in tile_config.tilesheets.iter() {
+            let texture_size = directory_descriptor.get_size_of_texture(&tilesheets.file)?;
+
+            let textures_in_row = texture_size.x
+                / tilesheets
+                    .sprite_width
+                    .unwrap_or(tile_config.tile_info.width);
+            let textures_in_column = texture_size.y
+                / tilesheets
+                    .sprite_height
+                    .unwrap_or(tile_config.tile_info.height);
+            let lasts_for: u32 = textures_in_row * textures_in_column;
+
+            id_map.add(Range::from(start_index..lasts_for), tilesheets.file.clone());
+
             for ascii_group in tilesheets.ascii.iter() {
                 for (character, offset) in FALLBACK_TILE_MAPPING {
                     fallback_lookup.insert(
@@ -73,12 +117,18 @@ impl Tileset {
             }
         }
 
-        Self {
+        Ok(Self {
             tile_lookup,
             tile_config,
             fallback_lookup,
             name,
-        }
+            id_map,
+            directory_descriptor: Box::new(directory_descriptor),
+        })
+    }
+
+    pub fn get_textures(&self) -> Result<Vec<TilesheetTextureImage>, anyhow::Error> {
+        self.directory_descriptor.get_textures(&self.tile_config)
     }
 
     pub fn get_name(&self) -> &SelectableTileset {
@@ -123,37 +173,8 @@ impl Tileset {
         self.tile_lookup.get(id)
     }
 
-    pub fn get_textures(&self, cdda_path: &Path) -> Vec<TilesheetTextureImage> {
-        match &self.name {
-            SelectableTileset::Ascii => {
-                vec![TilesheetTextureImage {
-                    file: Box::new(Cursor::new(FALLBACK_TILESHEET_IMAGE)) as Box<dyn Read + Send>,
-                    name: SelectableTileset::Ascii.to_string(),
-                }]
-            },
-            SelectableTileset::Other(t) => {
-                let mut files: Vec<TilesheetTextureImage> = Vec::new();
-
-                for tilesheet in self.tile_config.tilesheets.iter() {
-                    let path = cdda_path.join("gfx").join(t).join(tilesheet.file.clone());
-
-                    let file = match File::open(path) {
-                        Ok(f) => f,
-                        Err(e) => {
-                            error!("{}", e);
-                            continue;
-                        },
-                    };
-
-                    files.push(TilesheetTextureImage {
-                        file: Box::new(file),
-                        name: tilesheet.file.clone(),
-                    });
-                }
-
-                files
-            },
-        }
+    fn get_tilesheet_texture_from_id(index: SpriteIndex) -> Option<String> {
+        None
     }
 }
 

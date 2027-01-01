@@ -8,8 +8,9 @@ use program_io::cdda_json::load_cdda_json_data;
 use program_io::format::Load;
 use program_io::tileset::reader::TileConfigReader;
 use std::fs::File;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use program_io::tileset::directory_descriptor::TilesetDirectory;
 
 lazy_static! {
     static ref TEST_CDDA_DATA: LazyLock<CDDAData> = LazyLock::new(|| {
@@ -35,19 +36,14 @@ fn test() {
     dotenv::dotenv().unwrap();
     env_logger::init();
 
-    let mut config_file = File::open(test_data_path!(
-        "tilesets/MSX++UnDeadPeopleEdition_v2/tile_config.json"
-    ))
-    .unwrap();
+    let mut config_dir = PathBuf::from(test_data_path!("tilesets/MSX++UnDeadPeopleEdition_v2/"));
 
-    let tile_config = TileConfigReader::new(&mut config_file).load().unwrap();
-
+    let tileset_directory = TilesetDirectory::new(config_dir);
     let mut test_app_data = AppData::default();
     test_app_data.saved_data.config.cdda_path = Some(r"".into());
 
     let tileset = Tileset::new(
         SelectableTileset::Other("MSX++UnDeadPeopleEdition_v2".to_string()),
-        tile_config,
+        tileset_directory,
     );
-    tileset.get_sprite(&TilesheetCDDAId("t_grass".into()));
 }

@@ -23,7 +23,6 @@ use program_core::__tileset::data::FALLBACK_TILE_MAPPING;
 use program_core::app_data::{DEFAULT_TILESET, SavedData, SelectableTileset};
 use program_core::asset_path;
 use program_core::commands::{Command, Event};
-use program_core::tileset::fallback::{FALLBACK_TILESET, get_fallback_tileset};
 use program_core::tileset::tile_config::TILE_CONFIG_FILE_NAME;
 use program_core::tileset::tilesheet::Tileset;
 use program_core::toast::ToastMessage;
@@ -257,6 +256,7 @@ pub struct UiState {
 impl UiState {
     pub fn new(
         cc: &CreationContext,
+        loaded_tileset: Arc<Tileset>,
         saved_data: &mut SavedData,
         command_tx: Sender<Command>,
         event_rx: Receiver<Event>,
@@ -282,11 +282,11 @@ impl UiState {
             toast_queue: Default::default(),
             welcome_bg_texture_handle: bg_texture,
             is_grid_visible: true,
-            loaded_tileset: Arc::clone(&*FALLBACK_TILESET),
+            loaded_tileset,
             ui_tasks: Default::default(),
         }
     }
-    
+
     pub fn add_task(&mut self, task: UiTask) {
         self.ui_tasks.push_back(task);
     }

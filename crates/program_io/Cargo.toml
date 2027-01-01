@@ -20,3 +20,4 @@ walkdir.workspace = true
 directories.workspace = true
 simd-json.workspace = true
 crossbeam-channel.workspace = true
+image.workspace = true

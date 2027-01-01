@@ -108,11 +108,10 @@ mod tests {
             let mut reader = TileConfigReader::new(&mut cursor);
             let tile_config = reader.load().unwrap();
 
-            assert_eq!(tile_config.tile_info.len(), 1);
-            assert_eq!(tile_config.tile_info[0].iso, iso);
-            assert_eq!(tile_config.tile_info[0].width, width);
-            assert_eq!(tile_config.tile_info[0].height, height);
-            assert_eq!(tile_config.tile_info[0].pixelscale, pixelscale);
+            assert_eq!(tile_config.tile_info.iso, iso);
+            assert_eq!(tile_config.tile_info.width, width);
+            assert_eq!(tile_config.tile_info.height, height);
+            assert_eq!(tile_config.tile_info.pixelscale, pixelscale);
         }
 
         {
@@ -149,16 +148,10 @@ mod tests {
             let mut reader = TileConfigReader::new(&mut cursor);
             let tile_config = reader.load().unwrap();
 
-            assert_eq!(tile_config.tile_info.len(), 2);
-            assert_eq!(tile_config.tile_info[0].iso, iso_1);
-            assert_eq!(tile_config.tile_info[0].width, width_1);
-            assert_eq!(tile_config.tile_info[0].height, height_1);
-            assert_eq!(tile_config.tile_info[0].pixelscale, pixelscale_1);
-
-            assert_eq!(tile_config.tile_info[1].iso, iso_2);
-            assert_eq!(tile_config.tile_info[1].width, width_2);
-            assert_eq!(tile_config.tile_info[1].height, height_2);
-            assert_eq!(tile_config.tile_info[1].pixelscale, pixelscale_2);
+            assert_eq!(tile_config.tile_info.iso, iso_2);
+            assert_eq!(tile_config.tile_info.width, width_2);
+            assert_eq!(tile_config.tile_info.height, height_2);
+            assert_eq!(tile_config.tile_info.pixelscale, pixelscale_2);
         }
     }
 
@@ -175,14 +168,13 @@ mod tests {
 
         let tile_config = load_from_json(data);
 
-        assert_eq!(tile_config.tile_info.len(), 1);
-        assert_eq!(tile_config.tile_info[0].width, 10);
-        assert_eq!(tile_config.tile_info[0].height, 10);
-        assert_eq!(tile_config.tile_info[0].pixelscale, 1.);
-        assert_eq!(tile_config.tile_info[0].iso, false);
-        assert_eq!(tile_config.tile_info[0].zlevel_height, 0);
-        assert_eq!(tile_config.tile_info[0].retract_dist_min, -1.);
-        assert_eq!(tile_config.tile_info[0].retract_dist_max, 0.);
+        assert_eq!(tile_config.tile_info.width, 10);
+        assert_eq!(tile_config.tile_info.height, 10);
+        assert_eq!(tile_config.tile_info.pixelscale, 1.);
+        assert_eq!(tile_config.tile_info.iso, false);
+        assert_eq!(tile_config.tile_info.zlevel_height, 0);
+        assert_eq!(tile_config.tile_info.retract_dist_min, -1.);
+        assert_eq!(tile_config.tile_info.retract_dist_max, 0.);
         // "tiles-new" is optional
         assert!(tile_config.tilesheets.is_empty());
     }
@@ -208,13 +200,12 @@ mod tests {
 
         let tile_config = load_from_json(data);
 
-        assert_eq!(tile_config.tile_info.len(), 1);
-        assert_eq!(tile_config.tile_info[0].width, 48);
-        assert_eq!(tile_config.tile_info[0].height, 24);
-        assert_eq!(tile_config.tile_info[0].zlevel_height, 108);
-        assert_eq!(tile_config.tile_info[0].iso, true);
-        assert_eq!(tile_config.tile_info[0].retract_dist_min, 2.5);
-        assert_eq!(tile_config.tile_info[0].retract_dist_max, 6.0);
+        assert_eq!(tile_config.tile_info.width, 48);
+        assert_eq!(tile_config.tile_info.height, 24);
+        assert_eq!(tile_config.tile_info.zlevel_height, 108);
+        assert_eq!(tile_config.tile_info.iso, true);
+        assert_eq!(tile_config.tile_info.retract_dist_min, 2.5);
+        assert_eq!(tile_config.tile_info.retract_dist_max, 6.0);
     }
 
     #[test]

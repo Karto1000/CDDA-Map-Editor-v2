@@ -1,22 +1,20 @@
+use crate::FALLBACK_TILESET;
 use anyhow::Error;
 use crossbeam_channel::{Receiver, Sender};
 use log::{error, info, warn};
 use program_core::app_data::{AppData, SavedData, SelectableTileset};
 use program_core::cdda_data::store::CDDAData;
 use program_core::commands::{Command, Event};
-use program_core::tileset::fallback::FALLBACK_TILESET;
-use program_core::tileset::tile_config::TILE_CONFIG_FILE_NAME;
 use program_core::tileset::tilesheet::Tileset;
 use program_core::toast::ToastMessage;
 use program_io::cdda_json::{get_selectable_tilesets, load_cdda_json_data};
-use program_io::format::{FormatError, Load};
+use program_io::format::FormatError;
 use program_io::project_file::load_projects;
 use program_io::saved_data::try_save_config;
-use program_io::tileset::reader::TileConfigReader;
-use std::fs::File;
-use std::io;
+use program_io::tileset::directory_descriptor::TilesetDirectory;
 use std::path::Path;
 use std::sync::Arc;
+use std::{fs, io};
 use thiserror::Error;
 
 fn send_event(tx: &Sender<Event>, event: Event) {
@@ -83,28 +81,20 @@ fn get_tileset(
     match &selected_tileset {
         SelectableTileset::Ascii => Ok(Arc::clone(&*FALLBACK_TILESET)),
         SelectableTileset::Other(t) => {
-            let path = cdda_path.join("gfx").join(t).join(TILE_CONFIG_FILE_NAME);
-
-            match File::open(path.clone()) {
-                Ok(mut f) => {
-                    info!("Getting selected tileset");
-                    let mut reader = TileConfigReader::new(&mut f);
-                    let tile_config = reader.load()?;
-                    Ok(Arc::new(Tileset::new(
-                        SelectableTileset::Other(t.to_string()),
-                        tile_config,
-                    )))
-                },
-                Err(e) => {
-                    error!(
-                        "Failed to open {} file at {} due to error: {}",
-                        TILE_CONFIG_FILE_NAME,
-                        path.display(),
-                        e
-                    );
-                    Ok(Arc::clone(&*FALLBACK_TILESET))
-                },
+            let tileset_directory_path = cdda_path.join("gfx").join(t);
+            if !fs::exists(&tileset_directory_path)? {
+                return Err(anyhow::anyhow!(
+                    "Could not find tileset directory under {}",
+                    tileset_directory_path.display()
+                ));
             }
+
+            info!("Getting selected tileset");
+            let tileset_directory_descriptor = TilesetDirectory::new(tileset_directory_path);
+            Ok(Arc::new(Tileset::new(
+                SelectableTileset::Other(t.to_string()),
+                tileset_directory_descriptor,
+            )?))
         },
     }
 }

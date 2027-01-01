@@ -9,6 +9,8 @@ use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
 use log::{error, info};
 use program_core::toast::{ToastMessage, ToastType};
 use std::collections::HashMap;
+use anyhow::Error;
+use program_core::tileset::tilesheet::TilesheetTextureImage;
 
 fn handle_toasts(ui_state: &mut UiState, toasts: &mut Toasts) {
     while let Some(message) = ui_state.toast_queue.pop_front() {
@@ -31,15 +33,13 @@ fn handle_tasks(ui_state: &mut UiState, toasts: &mut Toasts) {
     while let Some(t) = ui_state.ui_tasks.pop_front() {
         match t {
             UiTask::UpdateGPUTextures => {
-                let path = match &ui_state.cdda_path {
-                    Some(p) => p,
-                    None => {
-                        error!("Cannot update tileset because no CDDA path was loaded");
+                let textures = match ui_state.loaded_tileset.get_textures() {
+                    Ok(t) => t,
+                    Err(e) => {
+                        error!("{}", e);
                         continue;
-                    },
+                    }
                 };
-
-                let textures = ui_state.loaded_tileset.get_textures(path);
 
                 let mut lock = ui_state.render_state.renderer.write();
                 let resources = lock

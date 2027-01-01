@@ -1,27 +1,19 @@
+use std::include_bytes;
+use std::sync::{Arc, LazyLock};
+use derive_more::{Add, Deref, Div, From, Mul, Sub};
+use log::info;
+use serde::{Deserialize, Serialize};
 use crate::app_data::SelectableTileset;
 use crate::asset_path;
 use crate::tileset::tile_config::TileConfig;
 use crate::tileset::tilesheet::Tileset;
-use derive_more::{Add, Deref, Div, From, Mul, Sub};
-use log::info;
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
-use std::sync::{Arc, LazyLock};
 
-const FALLBACK_TILESHEET_CONFIG: &'static [u8] =
-    include_bytes!(asset_path!("fallback_tileset/tile_config.json"));
-pub const FALLBACK_TILESHEET_IMAGE: &'static [u8] =
-    include_bytes!(asset_path!("fallback_tileset/fallback.png"));
-
-pub static FALLBACK_TILESET: LazyLock<Arc<Tileset>> = LazyLock::new(|| {
-    info!("Getting fallback tileset");
-    Arc::new(get_fallback_tileset())
-});
 
 #[derive(Deref, Debug, Clone, Serialize, Deserialize, From, Copy, Add, Sub, Div, Mul)]
 pub struct FallbackSpriteIndex(pub u32);
+
 const FALLBACK_TILE_ROW_SIZE: usize = 16;
-pub(crate) const FALLBACK_TILE_MAPPING: &'static [(&'static str, FallbackSpriteIndex)] = &[
+pub const FALLBACK_TILE_MAPPING: &'static [(&'static str, FallbackSpriteIndex)] = &[
     // Ignore some textures at the start and end of each color
     (" ", FallbackSpriteIndex(32)),
     ("!", FallbackSpriteIndex(33)),
@@ -117,12 +109,3 @@ pub(crate) const FALLBACK_TILE_MAPPING: &'static [(&'static str, FallbackSpriteI
     ("~", FallbackSpriteIndex(125)),
     ("|", FallbackSpriteIndex(178)),
 ];
-
-fn get_fallback_config() -> TileConfig {
-    serde_json::from_slice(FALLBACK_TILESHEET_CONFIG).expect("Not to fail")
-}
-
-pub fn get_fallback_tileset() -> Tileset {
-    let config = get_fallback_config();
-    Tileset::new(SelectableTileset::Ascii, config)
-}
