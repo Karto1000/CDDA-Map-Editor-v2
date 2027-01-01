@@ -1,9 +1,11 @@
 pub(crate) mod components;
+pub(crate) mod toasts;
 pub mod top_level_logic;
 pub mod top_level_ui;
 pub(crate) mod viewports;
 pub(crate) mod world_render;
 
+use crate::toasts::{PersistentToast, PersistentToastId, init_persistent_toasts};
 use crate::top_level_logic::logic_delegate;
 use crate::top_level_ui::ui_delegate;
 use crate::world_render::init_pipelines;
@@ -28,10 +30,11 @@ use program_core::tileset::tilesheet::Tileset;
 use program_core::toast::ToastMessage;
 use program_io::format::Load;
 use program_io::tileset::reader::TileConfigReader;
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 pub const ICON: &'static [u8] = include_bytes!(asset_path!("/app_icon/256x256.png"));
 pub const UNIFONT_DATA: &'static [u8] = include_bytes!(asset_path!("fonts/unifont.ttf"));
@@ -230,6 +233,8 @@ fn fonts() -> FontDefinitions {
 #[derive(Debug, Clone)]
 pub enum UiTask {
     UpdateGPUTextures,
+    ShowPersistentToast(PersistentToastId),
+    HidePersistentToast(PersistentToastId)
 }
 
 pub struct UiState {
@@ -250,6 +255,7 @@ pub struct UiState {
 
     cdda_path: Option<PathBuf>,
     toast_queue: VecDeque<ToastMessage>,
+    persistent_toasts: HashMap<PersistentToastId, PersistentToast>,
     welcome_bg_texture_handle: TextureHandle,
 }
 
@@ -271,6 +277,8 @@ impl UiState {
             cc.egui_ctx
                 .load_texture("showcase-ultica", color_image, TextureOptions::default());
 
+        let persistent_toasts = init_persistent_toasts();
+
         Self {
             render_state: cc.wgpu_render_state.clone().expect("WGPU to be enabled"),
             selectable_tilesets: Vec::new(),
@@ -280,6 +288,7 @@ impl UiState {
             event_rx,
             cdda_path: saved_data.config.cdda_path.clone(),
             toast_queue: Default::default(),
+            persistent_toasts,
             welcome_bg_texture_handle: bg_texture,
             is_grid_visible: true,
             loaded_tileset,

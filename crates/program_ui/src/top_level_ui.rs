@@ -1,33 +1,17 @@
 use crate::components::top_bar::TopBarOptions;
 use crate::components::{menu_bar, top_bar};
 use crate::world_render::ShaderResources;
-use crate::{PROGRAM_NAME, UiState, UiTask, viewports, world_render};
+use crate::{PROGRAM_NAME, UiState, UiTask, toasts, viewports, world_render};
+use anyhow::Error;
 use eframe::Frame;
 use eframe::emath::Align;
 use egui::{Id, Layout, Ui, emath};
 use egui_toast::{Toast, ToastKind, ToastOptions, Toasts};
 use log::{error, info};
+use program_core::tileset::tilesheet::TilesheetTextureImage;
 use program_core::toast::{ToastMessage, ToastType};
 use std::collections::HashMap;
-use anyhow::Error;
-use program_core::tileset::tilesheet::TilesheetTextureImage;
-
-fn handle_toasts(ui_state: &mut UiState, toasts: &mut Toasts) {
-    while let Some(message) = ui_state.toast_queue.pop_front() {
-        let kind = match message.ty {
-            ToastType::Success => ToastKind::Success,
-            ToastType::Error => ToastKind::Error,
-            ToastType::Info => ToastKind::Info,
-        };
-
-        toasts.add(
-            Toast::new()
-                .kind(kind)
-                .options(ToastOptions::default().duration_in_seconds(5.))
-                .text(message.message),
-        );
-    }
-}
+use crate::toasts::{construct_toasts_instance, hide_persistent_toast, show_persistent_toast};
 
 fn handle_tasks(ui_state: &mut UiState, toasts: &mut Toasts) {
     while let Some(t) = ui_state.ui_tasks.pop_front() {
@@ -67,16 +51,20 @@ fn handle_tasks(ui_state: &mut UiState, toasts: &mut Toasts) {
                     .map_pipeline
                     .set_textures(&ui_state.render_state.device, textures);
             },
+            UiTask::ShowPersistentToast(id) => {
+                show_persistent_toast(ui_state, toasts, id);
+            }
+            UiTask::HidePersistentToast(id) => {
+                hide_persistent_toast(ui_state, id);
+            }
         }
     }
 }
 
 pub fn ui_delegate(ui_state: &mut UiState, ui: &mut Ui, frame: &mut Frame) {
-    let mut toasts = Toasts::new()
-        .anchor(emath::align::Align2::RIGHT_TOP, [0.0, 75.0])
-        .order(egui::layers::Order::Tooltip);
+    let mut toasts = construct_toasts_instance(ui_state);
 
-    handle_toasts(ui_state, &mut toasts);
+    toasts::handle_toasts(ui_state, &mut toasts);
     handle_tasks(ui_state, &mut toasts);
 
     top_bar::render_top_bar(ui, PROGRAM_NAME, ui_state, TopBarOptions::builder().build());

@@ -107,6 +107,17 @@ fn main_logic_loop(
     while let Ok(command) = command_rx.recv() {
         match command {
             Command::LoadCDDAData(path) => {
+                info!("Loading tilesets from the gfx folder");
+                match get_selectable_tilesets(&path) {
+                    Ok(tilesets) => {
+                        app_data.available_tilesets = Some(tilesets.clone());
+                        send_event(&event_tx, Event::TilesetsLoaded(tilesets));
+                    }
+                    Err(e) => {
+                        error!("Could not get tilesets from path {}; {}", path.display(), e);
+                    }
+                };
+
                 match load_cdda_data(&mut app_data, path.as_path(), &event_tx) {
                     Ok(c) => {
                         app_data.saved_data.config.cdda_path = Some(path.clone());
@@ -140,7 +151,7 @@ fn main_logic_loop(
                 send_event(
                     &event_tx,
                     Event::ShowToast(ToastMessage::info(format!(
-                        "Selected {}",
+                        "Selected {} Tileset",
                         tileset.get_name().to_string()
                     ))),
                 );

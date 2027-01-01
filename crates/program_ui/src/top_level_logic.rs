@@ -1,3 +1,4 @@
+use crate::toasts::PersistentToastId;
 use crate::{UiState, UiTask};
 use egui::Context;
 use program_core::commands::Event;
@@ -62,6 +63,9 @@ fn process_events(ui_state: &mut UiState, ctx: &Context) {
     while let Ok(e) = ui_state.event_rx.try_recv() {
         match e {
             Event::CDDADataLoaded { path } => {
+                ui_state.add_task(UiTask::HidePersistentToast(
+                    PersistentToastId::CDDADataLoading,
+                ));
                 ui_state.cdda_data_loaded = true;
                 ui_state.cdda_path = Some(path);
             },
